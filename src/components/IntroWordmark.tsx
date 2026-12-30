@@ -186,7 +186,7 @@ export function IntroWordmark({ onScrollToGrid }: IntroWordmarkProps) {
         style={{ scale, opacity, y }}
         className="relative z-10 flex flex-col text-left text-[clamp(62px,16vw,184px)] font-medium leading-[0.86] tracking-[-0.05em] text-[#F2F2F0] will-change-transform"
       >
-        <div className="flex overflow-hidden pb-[0.06em]">
+        <div className="-mr-[0.1em] flex overflow-hidden pt-[0.04em] pr-[0.1em] pb-[0.1em]">
           {line1.map((char, idx) => (
             <motion.span
               key={`l1-${idx}-${char}`}
@@ -203,7 +203,7 @@ export function IntroWordmark({ onScrollToGrid }: IntroWordmarkProps) {
             </motion.span>
           ))}
         </div>
-        <div className="flex overflow-hidden pb-[0.08em]">
+        <div className="-mt-[0.08em] -mr-[0.1em] flex overflow-hidden pt-[0.04em] pr-[0.1em] pb-[0.12em]">
           {line2.map((char, idx) => (
             <motion.span
               key={`l2-${idx}-${char}`}

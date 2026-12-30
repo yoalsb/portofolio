@@ -21,10 +21,10 @@ export function CornerPeel({ active, onToggle }: CornerPeelProps) {
     return () => mq.removeEventListener('change', sync)
   }, [])
 
-  const baseSize = isMobile ? 56 : 78
-  const hoverSize = isMobile ? 64 : 114
+  const baseSize = isMobile ? 42 : 78
+  const hoverSize = isMobile ? 48 : 114
   const size = hovered ? hoverSize : baseSize
-  const hitBox = isMobile ? 68 : 124
+  const hitBox = isMobile ? 56 : 124
 
   return (
     <button
@@ -51,14 +51,14 @@ export function CornerPeel({ active, onToggle }: CornerPeelProps) {
       >
         <div
           className={`absolute flex items-center justify-center ${
-            isMobile ? 'top-1.5 right-1.5' : 'top-2.5 right-2.5'
+            isMobile ? 'top-1 right-1' : 'top-2.5 right-2.5'
           }`}
           style={{ color: active ? accent : '#0B0B0B' }}
         >
           {active ? (
             <svg
               viewBox="0 0 18 18"
-              className={isMobile ? 'h-3.5 w-3.5' : 'h-4 w-4'}
+              className={isMobile ? 'h-3 w-3' : 'h-4 w-4'}
               fill="none"
               stroke="currentColor"
               strokeWidth="1.7"
@@ -70,7 +70,7 @@ export function CornerPeel({ active, onToggle }: CornerPeelProps) {
           ) : (
             <svg
               viewBox="0 0 28 28"
-              className={isMobile ? 'h-4 w-4' : 'h-5 w-5'}
+              className={isMobile ? 'h-3.5 w-3.5' : 'h-5 w-5'}
               fill="none"
               stroke="currentColor"
               strokeWidth="1.6"

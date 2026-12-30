@@ -1,4 +1,5 @@
-import { memo, useEffect, useRef } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import { memo, useEffect, useRef, useState } from 'react'
 import type { CatCoat } from '../context/portfolioStore'
 
 interface CatPetProps {
@@ -262,11 +263,79 @@ const PX = 3 // Crisp integer pixel scale (22*3 = 66px wide, 16*3 = 48px tall)
 const GROUND_Y = BOX_H - 6
 const GRAVITY = 1280
 
+function PixelCatBox({
+  open,
+  highlighted,
+  accentHex,
+}: {
+  open: boolean
+  highlighted: boolean
+  accentHex: string
+}) {
+  return (
+    <svg
+      viewBox="0 0 24 18"
+      className="h-[52px] w-[70px] transition-transform duration-200"
+      style={{
+        transform: highlighted ? 'scale(1.08)' : 'scale(1)',
+        filter: highlighted ? `drop-shadow(0 0 10px ${accentHex}66)` : 'drop-shadow(0 8px 18px rgba(0,0,0,0.65))',
+      }}
+      shapeRendering="crispEdges"
+      aria-hidden="true"
+    >
+      {open ? (
+        <>
+          {/* Left open cardboard flap */}
+          <rect x="0" y="3" width="5" height="2" fill="#3E2918" />
+          <rect x="1" y="4" width="4" height="3" fill="#E2B684" />
+          <rect x="0" y="5" width="1" height="2" fill="#3E2918" />
+          {/* Right open cardboard flap */}
+          <rect x="19" y="3" width="5" height="2" fill="#3E2918" />
+          <rect x="19" y="4" width="4" height="3" fill="#D4A26E" />
+          <rect x="23" y="5" width="1" height="2" fill="#3E2918" />
+          {/* Back inner lip */}
+          <rect x="3" y="4" width="18" height="1" fill="#3E2918" />
+          <rect x="4" y="5" width="16" height="2" fill="#2A1C12" />
+          {/* Subtle yellow rim cue when cat is hovering over box */}
+          {highlighted && <rect x="4" y="6" width="16" height="1" fill={accentHex} opacity="0.85" />}
+        </>
+      ) : (
+        <>
+          {/* Closed flat top lid with packing tape */}
+          <rect x="3" y="5" width="18" height="1" fill="#3E2918" />
+          <rect x="4" y="6" width="16" height="2" fill="#E2B684" />
+          <rect x="10" y="6" width="4" height="2" fill="#F2DEC4" />
+        </>
+      )}
+
+      {/* Main box body outline */}
+      <rect x="3" y="7" width="18" height="10" fill="#3E2918" />
+      {/* Front face */}
+      <rect x="4" y="8" width="12" height="8" fill="#C28C54" />
+      {/* Right shaded side */}
+      <rect x="16" y="8" width="4" height="8" fill="#9A6838" />
+      {/* Packing tape stripe down the front */}
+      <rect x="9" y="8" width="2" height="3" fill="#F2DEC4" opacity="0.85" />
+      {/* Subtle cute pixel heart/paw mark on front corner */}
+      <rect x="5" y="13" width="2" height="1" fill="#8C5B2E" />
+      <rect x="6" y="12" width="1" height="1" fill="#8C5B2E" />
+      {/* Bottom highlight rim */}
+      <rect x="4" y="15" width="12" height="1" fill="#A97440" />
+    </svg>
+  )
+}
+
 export const CatPet = memo(function CatPet({ coat, accentHex }: CatPetProps) {
   const wrapRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const hitRef = useRef<HTMLButtonElement | null>(null)
+  const boxRef = useRef<HTMLDivElement | null>(null)
   const configRef = useRef({ coat, accentHex })
+  const [dragging, setDragging] = useState(false)
+  const [overBox, setOverBox] = useState(false)
+  const [boxPhase, setBoxPhase] = useState<'idle' | 'closing' | 'hidden'>('idle')
+  const hiddenRef = useRef(false)
+  const overBoxRef = useRef(false)
 
   const dragRef = useRef<{
     pointerId: number | null
@@ -325,6 +394,7 @@ export const CatPet = memo(function CatPet({ coat, accentHex }: CatPetProps) {
   }, [coat, accentHex])
 
   useEffect(() => {
+    if (boxPhase !== 'idle') return
     const wrap = wrapRef.current
     const canvas = canvasRef.current
     if (!wrap || !canvas) return
@@ -448,6 +518,10 @@ export const CatPet = memo(function CatPet({ coat, accentHex }: CatPetProps) {
     let lastDraw = 0
 
     const tick = (now: number) => {
+      if (hiddenRef.current) {
+        ctx.clearRect(0, 0, BOX_W, BOX_H)
+        return
+      }
       rafId = window.requestAnimationFrame(tick)
       const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000))
       lastNow = now
@@ -718,13 +792,29 @@ export const CatPet = memo(function CatPet({ coat, accentHex }: CatPetProps) {
         window.clearTimeout(dragState.holdTimer)
       }
     }
-  }, [])
+  }, [boxPhase])
+
+  const isOverDropBox = (clientX: number, clientY: number): boolean => {
+    const boxEl = boxRef.current
+    if (boxEl) {
+      const r = boxEl.getBoundingClientRect()
+      return (
+        clientX >= r.left - 24 &&
+        clientX <= r.right + 16 &&
+        clientY >= r.top - 28 &&
+        clientY <= r.bottom + 16
+      )
+    }
+    // Fallback zone matching bottom-right corner box position
+    return clientX >= window.innerWidth - 116 && clientY >= window.innerHeight - 108
+  }
 
   const startCarry = () => {
     const d = dragRef.current
     const s = stateRef.current
-    if (d.carrying) return
+    if (d.carrying || hiddenRef.current) return
     d.carrying = true
+    setDragging(true)
     s.idleTime = 0
     s.mode = 'carried'
     s.vx = 0
@@ -794,6 +884,12 @@ export const CatPet = memo(function CatPet({ coat, accentHex }: CatPetProps) {
     d.lastX = e.clientX
     d.lastY = e.clientY
     d.lastTime = now
+
+    const hitBox = isOverDropBox(e.clientX, e.clientY)
+    if (hitBox !== overBoxRef.current) {
+      overBoxRef.current = hitBox
+      setOverBox(hitBox)
+    }
   }
 
   const finishPointer = (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -814,8 +910,23 @@ export const CatPet = memo(function CatPet({ coat, accentHex }: CatPetProps) {
 
     const s = stateRef.current
     const wasCarrying = d.carrying
+    const droppedInBox = wasCarrying && isOverDropBox(e.clientX, e.clientY)
     d.carrying = false
     d.pointerId = null
+    overBoxRef.current = false
+    setOverBox(false)
+    setDragging(false)
+
+    if (droppedInBox) {
+      hiddenRef.current = true
+      // Hide wrapper & clear canvas synchronously so zero ghost frame lingers before React unmounts
+      if (wrapRef.current) wrapRef.current.style.display = 'none'
+      const ctx = canvasRef.current?.getContext('2d')
+      if (ctx) ctx.clearRect(0, 0, BOX_W, BOX_H)
+      setBoxPhase('closing')
+      window.setTimeout(() => setBoxPhase('hidden'), 1150)
+      return
+    }
 
     if (wasCarrying) {
       if (s.y > 4) {
@@ -860,38 +971,77 @@ export const CatPet = memo(function CatPet({ coat, accentHex }: CatPetProps) {
     s.modeTimer = 0.85
   }
 
+  if (boxPhase === 'hidden') return null
+
   return (
-    <div
-      ref={wrapRef}
-      style={{
-        width: BOX_W,
-        height: BOX_H,
-        bottom: 'env(safe-area-inset-bottom, 0px)',
-      }}
-      className="pointer-events-none fixed left-0 z-30 will-change-transform"
-    >
-      <canvas
-        ref={canvasRef}
-        aria-hidden="true"
-        className="pointer-events-none block h-full w-full"
-        style={{ imageRendering: 'pixelated' }}
-      />
-      {/* Tight hit box only over the cat body: tap to pet, hold/drag to lift, double-click to jump */}
-      <button
-        ref={hitRef}
-        type="button"
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={finishPointer}
-        onPointerCancel={finishPointer}
-        onDoubleClick={triggerJump}
-        onContextMenu={(e) => e.preventDefault()}
-        aria-label="Pet or pick up the cat"
-        title="Tap to pet · Hold to lift · Double-click to jump"
-        style={{ touchAction: 'none', cursor: 'grab' }}
-        className="pointer-events-auto absolute bottom-0 left-1/2 h-[56px] w-[72px] -translate-x-1/2 select-none rounded-full bg-transparent focus:outline-none"
-      />
-    </div>
+    <>
+      {/* Pixel Cardboard Box (appears ONLY while dragging the cat, bottom-right corner) */}
+      <AnimatePresence>
+        {(dragging || boxPhase === 'closing') && (
+          <motion.div
+            ref={boxRef}
+            key="cat-box"
+            initial={{ opacity: 0, y: 20, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.85 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+            style={{ bottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))' }}
+            className="pointer-events-none fixed right-4 z-30 flex flex-col items-center"
+            aria-hidden="true"
+          >
+            {boxPhase === 'closing' && (
+              <motion.span
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: [0, 1, 0], y: -20 }}
+                transition={{ duration: 0.9, ease: 'easeOut' }}
+                className="font-mono-clean mb-0.5 text-xs font-bold text-[#F2F2F0]"
+              >
+                z
+              </motion.span>
+            )}
+            <PixelCatBox
+              open={boxPhase !== 'closing'}
+              highlighted={overBox && boxPhase === 'idle'}
+              accentHex={accentHex}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {boxPhase === 'idle' && (
+        <div
+          ref={wrapRef}
+          style={{
+            width: BOX_W,
+            height: BOX_H,
+            bottom: 'env(safe-area-inset-bottom, 0px)',
+          }}
+          className="pointer-events-none fixed left-0 z-30 will-change-transform"
+        >
+          <canvas
+            ref={canvasRef}
+            aria-hidden="true"
+            className="pointer-events-none block h-full w-full"
+            style={{ imageRendering: 'pixelated' }}
+          />
+          {/* Tight hit box only over the cat body: tap to pet, hold/drag to lift, double-click to jump */}
+          <button
+            ref={hitRef}
+            type="button"
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={finishPointer}
+            onPointerCancel={finishPointer}
+            onDoubleClick={triggerJump}
+            onContextMenu={(e) => e.preventDefault()}
+            aria-label="Pet or pick up the cat"
+            title="Tap to pet · Hold to lift · Drag to box to hide"
+            style={{ touchAction: 'none', cursor: 'grab' }}
+            className="pointer-events-auto absolute bottom-0 left-1/2 h-[56px] w-[72px] -translate-x-1/2 select-none rounded-full bg-transparent focus:outline-none"
+          />
+        </div>
+      )}
+    </>
   )
 })
 

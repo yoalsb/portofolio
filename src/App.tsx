@@ -4,6 +4,7 @@ import { BramGridView, type ActivePanel } from './components/BramGridView'
 import { CatPet } from './components/CatPet'
 import { CornerPeel } from './components/CornerPeel'
 import { IntroWordmark } from './components/IntroWordmark'
+import { LiveIsland } from './components/LiveIsland'
 import { useGithubContributions } from './hooks/useGithubContributions'
 import { usePortfolio } from './hooks/usePortfolio'
 
@@ -292,6 +293,9 @@ export function App() {
           )}
         </AnimatePresence>
       </Suspense>
+
+      {/* Top-Center Multi-Mode Live Island (hidden inside overlays/chat so chrome stays clean) */}
+      {!panel && !shellOpen && <LiveIsland />}
 
       {/* Top-Right Physical Page-Peel Corner */}
       {config.appearance.showCornerPeel && (
