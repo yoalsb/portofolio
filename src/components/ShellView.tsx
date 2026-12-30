@@ -240,14 +240,35 @@ export function ShellView({ onClose, onOpenPanel }: ShellViewProps) {
     if (typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return
 
     let lastSample = 0
+    let baseAlpha: number | null = null
+
     const onOrientation = (e: DeviceOrientationEvent) => {
-      if (typeof e.gamma !== 'number') return
       const now = performance.now()
       if (now - lastSample < 32) return // ~30Hz sample cap to keep mobile CPU/battery light
       lastSample = now
-      // Map phone left/right tilt (-35deg..+35deg) to normalized beam aim (0.04..0.96)
-      const clamped = Math.max(-35, Math.min(35, e.gamma))
-      pointerXRef.current = 0.5 + (clamped / 35) * 0.46
+
+      if (typeof e.alpha === 'number') {
+        if (baseAlpha === null) baseAlpha = e.alpha
+        // Shortest signed yaw delta (-180..+180): rotating phone right decreases alpha, left increases alpha
+        let delta = e.alpha - baseAlpha
+        if (delta > 180) delta -= 360
+        if (delta < -180) delta += 360
+
+        const yawRight = -delta
+        // Softly follow if user turns past ±45deg so the beam never feels stuck at the edge
+        if (yawRight > 45) {
+          baseAlpha = (baseAlpha - (yawRight - 45) + 360) % 360
+        } else if (yawRight < -45) {
+          baseAlpha = (baseAlpha - (yawRight + 45) + 360) % 360
+        }
+
+        const clamped = Math.max(-40, Math.min(40, yawRight))
+        pointerXRef.current = 0.5 + (clamped / 40) * 0.46
+      } else if (typeof e.gamma === 'number') {
+        // Fallback for devices without yaw sensor
+        const clamped = Math.max(-35, Math.min(35, e.gamma))
+        pointerXRef.current = 0.5 + (clamped / 35) * 0.46
+      }
     }
 
     window.addEventListener('deviceorientation', onOrientation, { passive: true })
