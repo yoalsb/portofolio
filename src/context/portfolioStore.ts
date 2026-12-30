@@ -117,6 +117,14 @@ export const SECRETS_STORAGE_KEY = 'alif_portfolio_secrets_v1'
 
 export const PortfolioContext = createContext<PortfolioContextValue | null>(null)
 
+const LEGACY_OWNER_DEFAULTS = {
+  shortHandle: 'alif.space',
+  bioPrimary:
+    'Computer Science undergrad and Database Systems Teaching Assistant based in Indonesia. I focus on full-stack engineering, Linux/DevOps infrastructure, and application security.',
+  bioSecondary:
+    'I also run Ayeuna Creative, pairing custom physical production with clean internal web tooling.',
+}
+
 const LEGACY_ROBOTIC_DEFAULTS = {
   greetingId:
     'Halo! Saya asisten portofolio Alif Baha. Silakan tanya seputar profil, project, tech stack, security & DevOps, Ayeuna Creative, atau cara menghubungi Alif.',
@@ -143,9 +151,9 @@ export const DEFAULT_CONFIG: PortfolioConfig = {
     studioWorkSlug: 'ayeuna-creative',
     portraitUrl: '/portrait-photo.jpg',
     bioPrimary:
-      'Computer Science undergrad and Database Systems Teaching Assistant based in Indonesia. I focus on full-stack engineering, Linux/DevOps infrastructure, and application security.',
+      'Computer Science undergrad based in Indonesia. I focus on full-stack engineering, DevOps infrastructure, and security.',
     bioSecondary:
-      'I also run Ayeuna Creative, pairing custom physical production with clean internal web tooling.',
+      'I also run Ayeuna Creative, a creative studio offering custom merchandise, 3D printing, and web development services.',
     contactIntro:
       'Open for software engineering roles, full-stack & DevOps projects, security collaborations, or custom production inquiries via Ayeuna Creative.',
   },
@@ -207,8 +215,24 @@ const DEFAULT_SECRETS: LocalAdminSecrets = {
 
 export function mergeConfig(incoming: Partial<PortfolioConfig> | null | undefined): PortfolioConfig {
   if (!incoming || typeof incoming !== 'object') return DEFAULT_CONFIG
+  const incOwner: Partial<OwnerConfig> = incoming.owner ?? {}
   return {
-    owner: { ...DEFAULT_CONFIG.owner, ...(incoming.owner ?? {}) },
+    owner: {
+      ...DEFAULT_CONFIG.owner,
+      ...incOwner,
+      shortHandle:
+        !incOwner.shortHandle || incOwner.shortHandle === LEGACY_OWNER_DEFAULTS.shortHandle
+          ? DEFAULT_CONFIG.owner.shortHandle
+          : incOwner.shortHandle,
+      bioPrimary:
+        !incOwner.bioPrimary || incOwner.bioPrimary === LEGACY_OWNER_DEFAULTS.bioPrimary
+          ? DEFAULT_CONFIG.owner.bioPrimary
+          : incOwner.bioPrimary,
+      bioSecondary:
+        !incOwner.bioSecondary || incOwner.bioSecondary === LEGACY_OWNER_DEFAULTS.bioSecondary
+          ? DEFAULT_CONFIG.owner.bioSecondary
+          : incOwner.bioSecondary,
+    },
     works: Array.isArray(incoming.works) ? incoming.works : DEFAULT_CONFIG.works,
     capabilities: Array.isArray(incoming.capabilities)
       ? incoming.capabilities

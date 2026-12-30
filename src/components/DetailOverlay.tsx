@@ -184,6 +184,16 @@ ${capabilities.map((c) => `- ${c.area}: ${c.items.join(', ')}`).join('\n')}
                   >
                     GitHub ↗
                   </a>
+                  {owner.linkedinUrl && (
+                    <a
+                      href={owner.linkedinUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="ryo-link inline-flex min-h-[44px] items-center uppercase text-[#F2F2F0]"
+                    >
+                      LinkedIn ↗
+                    </a>
+                  )}
                 </div>
               </div>
             </div>

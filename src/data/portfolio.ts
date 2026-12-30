@@ -15,7 +15,7 @@ export interface WorkItem {
 
 export const OWNER = {
   fullName: 'Alif Baha',
-  shortHandle: 'alif.space',
+  shortHandle: 'alifbaha.pages.dev',
   githubHandle: 'yoalsb',
   githubUrl: 'https://github.com/yoalsb',
   linkedinUrl: 'https://www.linkedin.com/in/alifbaha/',
