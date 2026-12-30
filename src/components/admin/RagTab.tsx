@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { RagRoute } from '../../context/portfolioStore'
 import { usePortfolio } from '../../hooks/usePortfolio'
 import { queryAlifRag } from '../../services/ragClient'
@@ -14,7 +14,84 @@ export function RagTab() {
   const { config, secrets, updateConfig, updateSecrets } = usePortfolio()
 
   const [revealedKeyIds, setRevealedKeyIds] = useState<Record<string, boolean>>({})
+  const [cloudStatus, setCloudStatus] = useState<{ kvReady: boolean; routeCount: number } | null>(
+    null,
+  )
+  const [syncingCloud, setSyncingCloud] = useState(false)
+  const [cloudNotice, setCloudNotice] = useState<{ ok: boolean; text: string } | null>(null)
   const [ragTestQuery, setRagTestQuery] = useState('')
+
+  useEffect(() => {
+    let alive = true
+    fetch('/api/admin-secrets')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { kvReady?: boolean; routeCount?: number } | null) => {
+        if (alive && data && typeof data.kvReady === 'boolean') {
+          setCloudStatus({ kvReady: data.kvReady, routeCount: data.routeCount ?? 0 })
+        }
+      })
+      .catch(() => {
+        // Local dev without Cloudflare Functions
+      })
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  const syncKeysToCloud = async () => {
+    if (syncingCloud) return
+    setSyncingCloud(true)
+    setCloudNotice(null)
+    try {
+      const pin =
+        window.sessionStorage.getItem('alif_admin_pin_session') ||
+        secrets.adminPin.trim() ||
+        (import.meta.env.VITE_ADMIN_PASSCODE as string | undefined)?.trim() ||
+        'alif2026'
+
+      const res = await fetch('/api/admin-secrets', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Admin-Passcode': pin,
+        },
+        body: JSON.stringify({
+          stickyCount: config.rag.stickyCount || 1,
+          routes: config.rag.routes,
+          routeKeys: secrets.routeKeys,
+        }),
+      })
+
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean
+        activeRoutes?: number
+        message?: string
+        error?: string
+      } | null
+
+      if (!res.ok || !data?.ok) {
+        setCloudNotice({
+          ok: false,
+          text:
+            data?.error ||
+            'Cloud sync only works on Cloudflare Pages after binding PORTFOLIO_KV.',
+        })
+      } else {
+        setCloudStatus({ kvReady: true, routeCount: data.activeRoutes ?? 0 })
+        setCloudNotice({
+          ok: true,
+          text: data.message || 'Synced keys to Cloudflare KV!',
+        })
+      }
+    } catch {
+      setCloudNotice({
+        ok: false,
+        text: 'Cloud sync endpoint unavailable in local dev. Deploy to Cloudflare Pages to sync.',
+      })
+    } finally {
+      setSyncingCloud(false)
+    }
+  }
   const [ragTestLoading, setRagTestLoading] = useState(false)
   const [ragTestOutput, setRagTestOutput] = useState<{
     answer: string
@@ -399,30 +476,65 @@ export function RagTab() {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              const id = `route-${Date.now()}`
-              const idx = config.rag.routes.length + 1
-              const nextRoute: RagRoute = {
-                id,
-                label: `Route #${idx}`,
-                provider: 'gemini',
-                model: 'gemini-2.5-flash',
-                baseUrl: '',
-                enabled: true,
-              }
-              updateConfig((p) => ({
-                ...p,
-                rag: { ...p.rag, routes: [...p.rag.routes, nextRoute] },
-              }))
-            }}
-            style={{ backgroundColor: config.appearance.accentHex }}
-            className="font-mono-clean min-h-[40px] shrink-0 cursor-pointer rounded-[8px] px-4 text-xs font-semibold uppercase tracking-[0.05em] text-[#0B0B0B]"
-          >
-            + Add Route
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={syncingCloud}
+              onClick={syncKeysToCloud}
+              className="font-mono-clean min-h-[40px] shrink-0 cursor-pointer rounded-[8px] border border-white/15 bg-[#0B0B0B] px-3.5 text-xs font-medium uppercase tracking-[0.05em] text-[#F2F2F0] transition-colors hover:border-[#F7C927]/60 disabled:opacity-50"
+            >
+              {syncingCloud ? 'Syncing...' : 'Sync Keys to Cloud'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const id = `route-${Date.now()}`
+                const idx = config.rag.routes.length + 1
+                const nextRoute: RagRoute = {
+                  id,
+                  label: `Route #${idx}`,
+                  provider: 'gemini',
+                  model: 'gemini-2.5-flash',
+                  baseUrl: '',
+                  enabled: true,
+                }
+                updateConfig((p) => ({
+                  ...p,
+                  rag: { ...p.rag, routes: [...p.rag.routes, nextRoute] },
+                }))
+              }}
+              style={{ backgroundColor: config.appearance.accentHex }}
+              className="font-mono-clean min-h-[40px] shrink-0 cursor-pointer rounded-[8px] px-4 text-xs font-semibold uppercase tracking-[0.05em] text-[#0B0B0B]"
+            >
+              + Add Route
+            </button>
+          </div>
         </div>
+
+        {/* Cloud KV Sync Status */}
+        {(cloudStatus || cloudNotice) && (
+          <div className="mt-4 space-y-1.5">
+            {cloudStatus && (
+              <p className="font-mono-clean text-[11px] text-[#8C8C88]">
+                Cloud Status:{' '}
+                <span style={{ color: cloudStatus.kvReady ? '#34D399' : '#F7C927' }}>
+                  {cloudStatus.kvReady
+                    ? `Connected (${cloudStatus.routeCount} active cloud route${cloudStatus.routeCount === 1 ? '' : 's'})`
+                    : 'PORTFOLIO_KV not bound yet'}
+                </span>
+              </p>
+            )}
+            {cloudNotice && (
+              <p
+                className={`font-mono-clean text-xs ${
+                  cloudNotice.ok ? 'text-[#34D399]' : 'text-[#FF6B4A]'
+                }`}
+              >
+                {cloudNotice.text}
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Custom Sticky Round-Robin Setting */}
         <div className="mt-5 flex flex-col gap-3 rounded-[10px] border border-white/8 bg-[#0E0E0D] p-4 sm:flex-row sm:items-center sm:justify-between">

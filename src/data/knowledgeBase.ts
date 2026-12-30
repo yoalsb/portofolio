@@ -22,6 +22,23 @@ export type QueryIntent =
   | { kind: 'opportunity'; lang: 'id' | 'en' }
   | { kind: 'portfolio'; lang: 'id' | 'en'; isFollowUp: boolean }
 
+export function buildCoreSummary(config: PortfolioConfig = DEFAULT_CONFIG): string {
+  const { owner, works, capabilities } = config
+  const workList = works
+    .map((w) => `- ${w.title} (${w.category}, ${w.year}): ${w.tagline}`)
+    .join('\n')
+  const stackList = capabilities.map((c) => `${c.area}: ${c.items.join(', ')}`).join(' | ')
+
+  return [
+    `Owner: ${owner.fullName} (${owner.shortHandle}), based in ${owner.location}.`,
+    `Bio: ${owner.bioPrimary} ${owner.bioSecondary}`.trim(),
+    `Languages spoken: Indonesian (native) & English.`,
+    `Stack: ${stackList}.`,
+    `Projects:\n${workList}`,
+    `Contact: Email ${owner.email}, LinkedIn ${owner.linkedinUrl}, GitHub ${owner.githubUrl}.`,
+  ].join('\n')
+}
+
 export function buildKnowledgeBase(config: PortfolioConfig = DEFAULT_CONFIG): KnowledgeChunk[] {
   const { owner, works, capabilities, recentLog, rag } = config
 
@@ -44,7 +61,6 @@ export function buildKnowledgeBase(config: PortfolioConfig = DEFAULT_CONFIG): Kn
         'cs', 'kuliah', 'kampus', 'jurusan', 'undergrad', 'ta', 'asisten', 'dosen',
         'database', 'bio', 'diri', 'domisili', 'tinggal', 'asal', 'lokasi', 'location',
         'bahasa', 'language', 'utama', 'daily', 'driver', 'orang', 'manusia',
-        ...owner.fullName.toLowerCase().split(/\s+/),
         ...owner.studio.toLowerCase().split(/\s+/),
         ...owner.location.toLowerCase().split(/[\s,]+/),
       ],
@@ -162,6 +178,8 @@ const ID_CUES = new Set([
   'kerjasama', 'kolab', 'kolaborasi', 'ngajak', 'ajak', 'diskusi', 'ngobrol', 'tawaran',
   'penawaran', 'tertarik', 'minat', 'lowongan', 'loker', 'bisnis', 'klien', 'butuh', 'cari',
   'bantu', 'konsultasi', 'cetak', 'website', 'pembicara', 'event', 'komunitas',
+  'makanan', 'minuman', 'kesukaan', 'favorit', 'suka', 'hobi', 'warna', 'umur', 'usia',
+  'lahir', 'pacar', 'tinggal', 'rumah', 'musik', 'lagu', 'film', 'game', 'kopi',
 ])
 
 const GREETING_PATTERNS = [
@@ -290,7 +308,10 @@ export function retrieveKnowledgeScored(
 ): RetrievalResult {
   const kb = buildKnowledgeBase(config)
   const qLower = query.toLowerCase()
+  const ownerNameTokens = new Set(config.owner.fullName.toLowerCase().split(/\s+/))
+  // Strip owner's own name from body-text matching so "makanan kesukaan Alif" doesn't falsely hit profile bio
   const qTokens = tokenize(query)
+  const topicTokens = qTokens.filter((t) => !ownerNameTokens.has(t))
 
   const scored = kb
     .map((chunk) => {
@@ -302,7 +323,7 @@ export function retrieveKnowledgeScored(
         if (qLower.includes(kw)) {
           score += kw.length >= 4 ? 5 : 3
         }
-        for (const tok of qTokens) {
+        for (const tok of topicTokens) {
           if (kw === tok) score += 4
           else if (tok.length >= 4 && kw.length >= 4 && (kw.includes(tok) || tok.includes(kw))) {
             score += 2
@@ -310,7 +331,7 @@ export function retrieveKnowledgeScored(
         }
       }
 
-      for (const tok of qTokens) {
+      for (const tok of topicTokens) {
         if (tok.length >= 3 && bodyLower.includes(tok)) {
           score += 1.5
         }
@@ -322,7 +343,7 @@ export function retrieveKnowledgeScored(
     .sort((a, b) => b.score - a.score)
 
   const topScore = scored[0]?.score ?? 0
-  const isRelevant = topScore >= 3
+  const isRelevant = topScore >= 4
 
   return {
     chunks: scored.slice(0, topK).map((s) => s.chunk),

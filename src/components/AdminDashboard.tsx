@@ -47,6 +47,7 @@ export function AdminDashboard({ onExit }: AdminDashboardProps) {
 
     if (pinInput.trim() === activePin) {
       window.sessionStorage.setItem('alif_admin_unlocked', '1')
+      window.sessionStorage.setItem('alif_admin_pin_session', pinInput.trim())
       setUnlocked(true)
       setPinInput('')
       setPinError('')
