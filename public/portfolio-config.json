@@ -405,6 +405,8 @@
     "showWaveField": true,
     "showCornerPeel": true,
     "showIntroWordmark": true,
+    "showCatPet": true,
+    "catCoat": "tux",
     "tileLabels": {
       "about": "About me",
       "work": "Work",

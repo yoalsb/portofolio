@@ -90,12 +90,13 @@ export function AppearanceTab({
         </div>
 
         {/* Feature Switches */}
-        <div className="mt-6 grid gap-3 sm:grid-cols-3">
+        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {(
             [
               ['showIntroWordmark', 'Intro Wordmark Screen'],
               ['showWaveField', 'Topographic Wave Field'],
               ['showCornerPeel', 'Top-Right Corner Peel'],
+              ['showCatPet', 'Pixel Cat Pet'],
             ] as const
           ).map(([key, label]) => {
             const on = config.appearance[key]
@@ -122,6 +123,47 @@ export function AppearanceTab({
             )
           })}
         </div>
+
+        {/* Cat Pet Coat Selector */}
+        {config.appearance.showCatPet && (
+          <div className="mt-5">
+            <label className={LABEL_CLASS}>Pixel Cat Coat</label>
+            <div className="flex flex-wrap items-center gap-2">
+              {(
+                [
+                  { id: 'tux', label: 'Tuxedo', swatch: 'linear-gradient(135deg, #222220 55%, #F2F2F0 55%)' },
+                  { id: 'cream', label: 'Cream', swatch: '#F2F2F0' },
+                  { id: 'ginger', label: 'Ginger', swatch: '#E8924A' },
+                ] as const
+              ).map((c) => {
+                const selected = config.appearance.catCoat === c.id
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() =>
+                      updateConfig((p) => ({
+                        ...p,
+                        appearance: { ...p.appearance, catCoat: c.id },
+                      }))
+                    }
+                    className={`flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[8px] border px-3 text-xs transition-colors ${
+                      selected
+                        ? 'border-white/50 bg-[#1D1D1B] text-[#F2F2F0]'
+                        : 'border-white/10 bg-[#0B0B0B] text-[#8C8C88] hover:text-[#F2F2F0]'
+                    }`}
+                  >
+                    <span
+                      className="h-3.5 w-3.5 rounded-full border border-white/15"
+                      style={{ background: c.swatch }}
+                    />
+                    <span>{c.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Grid Tile Labels */}
         <div className="mt-6 border-t border-white/8 pt-5">

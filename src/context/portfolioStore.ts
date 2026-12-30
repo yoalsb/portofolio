@@ -66,11 +66,15 @@ export interface RagSettings {
   stickyCount: number
 }
 
+export type CatCoat = 'tux' | 'cream' | 'ginger'
+
 export interface AppearanceSettings {
   accentHex: string
   showWaveField: boolean
   showCornerPeel: boolean
   showIntroWordmark: boolean
+  showCatPet: boolean
+  catCoat: CatCoat
   tileLabels: {
     about: string
     work: string
@@ -202,6 +206,8 @@ export const DEFAULT_CONFIG: PortfolioConfig = {
     showWaveField: true,
     showCornerPeel: true,
     showIntroWordmark: true,
+    showCatPet: true,
+    catCoat: 'tux',
     tileLabels: {
       about: 'About me',
       work: 'Work',
@@ -290,6 +296,16 @@ export function mergeConfig(incoming: Partial<PortfolioConfig> | null | undefine
     appearance: {
       ...DEFAULT_CONFIG.appearance,
       ...(incoming.appearance ?? {}),
+      showCatPet:
+        typeof incoming.appearance?.showCatPet === 'boolean'
+          ? incoming.appearance.showCatPet
+          : DEFAULT_CONFIG.appearance.showCatPet,
+      catCoat:
+        incoming.appearance?.catCoat === 'cream' ||
+        incoming.appearance?.catCoat === 'ginger' ||
+        incoming.appearance?.catCoat === 'tux'
+          ? incoming.appearance.catCoat
+          : DEFAULT_CONFIG.appearance.catCoat,
       tileLabels: {
         ...DEFAULT_CONFIG.appearance.tileLabels,
         ...(incoming.appearance?.tileLabels ?? {}),

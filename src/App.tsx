@@ -1,6 +1,7 @@
 import { AnimatePresence } from 'motion/react'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { BramGridView, type ActivePanel } from './components/BramGridView'
+import { CatPet } from './components/CatPet'
 import { CornerPeel } from './components/CornerPeel'
 import { IntroWordmark } from './components/IntroWordmark'
 import { useGithubContributions } from './hooks/useGithubContributions'
@@ -295,6 +296,14 @@ export function App() {
       {/* Top-Right Physical Page-Peel Corner */}
       {config.appearance.showCornerPeel && (
         <CornerPeel active={shellOpen} onToggle={toggleShell} />
+      )}
+
+      {/* Lightweight Pixel Cat Mascot (hidden inside Lighthouse chat so typing stays unobstructed) */}
+      {config.appearance.showCatPet && !shellOpen && (
+        <CatPet
+          coat={config.appearance.catCoat}
+          accentHex={config.appearance.accentHex}
+        />
       )}
     </div>
   )
