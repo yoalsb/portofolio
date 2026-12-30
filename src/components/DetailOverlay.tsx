@@ -359,9 +359,11 @@ ${capabilities.map((c) => `- ${c.area}: ${c.items.join(', ')}`).join('\n')}
             {/* Asymmetric modular bento matching homepage aesthetic: 1 col phone -> 2 col tablet -> 12-col rhythm desktop */}
             <div className="mt-8 grid grid-cols-1 gap-3.5 sm:mt-10 sm:grid-cols-2 md:grid-cols-12 md:gap-4">
               {works.map((work, idx) => {
-                // Alternating asymmetric rhythm: 7+5, 5+7, 6+6
-                const desktopSpan =
-                  idx % 6 === 0 || idx % 6 === 3
+                // Alternating asymmetric rhythm: 7+5, 5+7, 6+6; span full width on lone trailing card
+                const isLoneLast = works.length % 2 === 1 && idx === works.length - 1
+                const desktopSpan = isLoneLast
+                  ? 'sm:col-span-2 md:col-span-12'
+                  : idx % 6 === 0 || idx % 6 === 3
                     ? 'md:col-span-7'
                     : idx % 6 === 1 || idx % 6 === 2
                       ? 'md:col-span-5'

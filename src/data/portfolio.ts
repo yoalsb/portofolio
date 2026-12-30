@@ -13,6 +13,7 @@ export interface WorkItem {
   previewKind:
     | 'openchess'
     | 'snapwithfriends'
+    | 'pixpet'
     | 'ppta'
     | 'sheepstock'
     | 'serverdashboard'
@@ -83,6 +84,29 @@ export const WORKS: WorkItem[] = [
     previewKind: 'snapwithfriends',
     repoUrl: 'https://github.com/yoalsb/SnapWithFriends',
     liveUrl: 'https://swfriends.my.id',
+  },
+  {
+    slug: 'pixpet',
+    title: 'pixpet',
+    tagline: 'Zero-dependency interactive pixel-art pet mascots for React and vanilla JS.',
+    year: '2026',
+    category: 'Full-Stack',
+    role: 'Creator & Maintainer',
+    stack: ['TypeScript', 'React', 'HTML5', 'Git'],
+    summary:
+      'Zero-dependency open-source package that drops interactive 22x16 canvas pixel-art pets onto React and vanilla JS websites. Ships with 31 distinct animals, 3 coats each, 11 species-aware locomotion styles, 8 tap interactions, hold-to-lift drag physics with gravity drop, and auto-sleep.',
+    problem:
+      'Most website mascot scripts rely on heavy GIFs, external image CDNs, or rigid one-size-fits-all walking sprites that lack personality and touch support.',
+    solution:
+      'Built a dual-entry TypeScript library (pixpet and pixpet/react) that renders crisp procedural canvas sprites directly in code with zero runtime dependencies, reduced-motion support, and an interactive live playground.',
+    specs: [
+      { label: 'Library', value: '31 animals · 3 coats each · 0 dependencies' },
+      { label: 'Motion', value: '11 locomotion styles & 8 tap interactions' },
+      { label: 'Exports', value: 'ESM/CJS dual entry (pixpet & pixpet/react)' },
+    ],
+    previewKind: 'pixpet',
+    repoUrl: 'https://github.com/yoalsb/pixpet',
+    liveUrl: 'https://yoalsb.github.io/pixpet/',
   },
   {
     slug: 'ppta-ipb-skills',

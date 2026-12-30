@@ -255,7 +255,8 @@ export function mergeConfig(incoming: Partial<PortfolioConfig> | null | undefine
           w.slug === 'queryplan-lab' ||
           (w.slug === 'ppta-ipb-skills' && w.stack.includes('Agent Skills')),
       ) &&
-      incoming.works.some((w) => w.slug === 'sic6-innovatrix')
+      incoming.works.some((w) => w.slug === 'sic6-innovatrix') &&
+      incoming.works.some((w) => w.slug === 'pixpet')
         ? incoming.works
         : DEFAULT_CONFIG.works,
     capabilities: Array.isArray(incoming.capabilities)

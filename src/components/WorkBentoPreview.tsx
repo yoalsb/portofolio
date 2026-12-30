@@ -149,6 +149,151 @@ export function WorkBentoPreview({ kind, title, compact = false }: WorkBentoPrev
     )
   }
 
+  if (kind === 'pixpet') {
+    const drawPixelRows = (rows: string[], map: Record<string, string>, ox: number, oy: number, px = 3) =>
+      rows.flatMap((row, r) =>
+        row.split('').map((ch, c) =>
+          ch === '.' || !map[ch] ? null : (
+            <rect
+              key={`${ox}-${oy}-${r}-${c}`}
+              x={ox + c * px}
+              y={oy + r * px}
+              width={px}
+              height={px}
+              fill={map[ch]}
+            />
+          ),
+        ),
+      )
+
+    const catWalk = [
+      '.............oo...oo..',
+      '..oo........obpo.opbo.',
+      '.obbo.......obbboobbo.',
+      '..oboo.....obbbbbbbbo.',
+      '...obo.....obbebbbbeo.',
+      '...obo.....obbbbpbbbo.',
+      '...oboooooo.owwwwwwo..',
+      '...obbbdbbbooccccccoo.',
+      '...obbbbdbbdbbbbbbbbo.',
+      '...obbbbbbbbbbbbbbbbo.',
+      '...obbbbbbbbbbbbbbbbo.',
+      '...obbo.swo.obbo.swo..',
+      '..owwo..owo.owwo.owo..',
+      '..ooo....o..ooo...o...',
+    ]
+    const duckWalk = [
+      '...........ooooo......',
+      '..........obbbbbo.....',
+      '.........obbbbbbeo....',
+      '.........obbbbbbbppo..',
+      '.........obbbbbbbpppo.',
+      '.........obwwwwwbboo..',
+      '..oo....oobbbbbbbbo...',
+      '.obbo..obbdddbbbbbo...',
+      '.obbooobbdddddbbbbo...',
+      '..obbbbbbbdddbbbbbbo..',
+      '..obbbbbwwwwwwbbbbbo..',
+      '...oobbbbbbbbbbbboo...',
+      '.....opo....opo.......',
+      '....oppo...oppo.......',
+    ]
+    const frogSit = [
+      '......oooo...oooo.....',
+      '.....obwwbo.obwwbo....',
+      '.....obwebo.obwebo....',
+      '....obbbbbbobbbbbbo...',
+      '...obbbbbbbbbbbbbbbo..',
+      '...obpbwwwwwwwwwwpbo..',
+      '..obbbwwwwwwwwwwwwbbo.',
+      '..obbbbbwwwwwwwwbbbbo.',
+      '...obddbbbbbbbbddbbo..',
+      '..obbo.oooooooo.obbo..',
+      '.obbbo..........obbbo.',
+      '..ooo............ooo..',
+    ]
+
+    return (
+      <div
+        className={`relative flex ${heightCls} w-full items-center justify-center overflow-hidden rounded-[10px] bg-[#0D0D0C] px-4`}
+      >
+        <div className="relative flex w-full max-w-[300px] items-end justify-center rounded-[10px] border border-white/8 bg-[#141413] px-4 pt-6 pb-4 transition-transform duration-300 group-hover:scale-[1.02]">
+          <svg
+            viewBox="0 0 240 72"
+            className="h-16 w-full sm:h-[70px]"
+            shapeRendering="crispEdges"
+            aria-hidden="true"
+          >
+            {/* Subtle ground line & pet shadows */}
+            <line x1="12" y1="62" x2="228" y2="62" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
+            <ellipse cx="48" cy="62" rx="20" ry="2.5" fill="rgba(0,0,0,0.5)" />
+            <ellipse cx="122" cy="62" rx="18" ry="2.5" fill="rgba(0,0,0,0.5)" />
+            <ellipse cx="192" cy="62" rx="19" ry="2.5" fill="rgba(0,0,0,0.5)" />
+
+            {/* Floating pixel heart over cat */}
+            <g className="transition-transform duration-300 group-hover:-translate-y-1.5">
+              <path
+                d="M52 10h2v2h2v-2h2v2h2v3h-2v2h-2v2h-2v-2h-2v-2h-2v-3h2z"
+                fill="#F7C927"
+                opacity="0.92"
+              />
+            </g>
+
+            {/* Tuxedo Cat */}
+            {drawPixelRows(
+              catWalk,
+              {
+                o: '#565650',
+                b: '#222220',
+                d: '#32322E',
+                s: '#141413',
+                w: '#F2F2F0',
+                p: '#E8A4A4',
+                e: '#F7C927',
+                c: '#F7C927',
+              },
+              14,
+              20,
+              3,
+            )}
+
+            {/* Plump Duck */}
+            {drawPixelRows(
+              duckWalk,
+              {
+                o: '#635B3A',
+                b: '#F7C927',
+                d: '#D8A216',
+                w: '#FFF6D0',
+                p: '#EE762A',
+                e: '#181816',
+              },
+              89,
+              20,
+              3,
+            )}
+
+            {/* Frog */}
+            {drawPixelRows(
+              frogSit,
+              {
+                o: '#22522E',
+                b: '#5CC062',
+                d: '#3E9246',
+                w: '#D8F4C4',
+                p: '#F098A2',
+                e: '#141814',
+              },
+              159,
+              26,
+              3,
+            )}
+          </svg>
+        </div>
+      </div>
+    )
+  }
+
   if (kind === 'ppta') {
     return (
       <div
