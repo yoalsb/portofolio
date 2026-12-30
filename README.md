@@ -1,32 +1,40 @@
-# React + TypeScript + Vite
+# Alif Baha
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Personal portfolio of **Muhammad Alif Baha Badiuzzaman**, live at [alifbaha.pages.dev](https://alifbaha.pages.dev/).
 
-Currently, two official plugins are available:
+![Alif Baha Portfolio](public/og-card.png)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## About
 
-## React Compiler
+Computer Science undergraduate based in Indonesia, focusing on full-stack engineering, DevOps infrastructure, and application security. Also running **Ayeuna Creative**, a creative studio offering custom merchandise, 3D printing, and web development services.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- Website: [alifbaha.pages.dev](https://alifbaha.pages.dev/)
+- GitHub: [github.com/yoalsb](https://github.com/yoalsb)
+- LinkedIn: [linkedin.com/in/alifbaha](https://www.linkedin.com/in/alifbaha/)
+- Email: [alifbaha@apps.ipb.ac.id](mailto:alifbaha@apps.ipb.ac.id)
 
-## Expanding the Oxlint configuration
+## Tech Stack
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+<p align="left">
+  <a href="https://react.dev" title="React"><img src="https://cdn.simpleicons.org/react/61DAFB" height="28" alt="React" /></a>&nbsp;&nbsp;&nbsp;
+  <a href="https://www.typescriptlang.org" title="TypeScript"><img src="https://cdn.simpleicons.org/typescript/3178C6" height="28" alt="TypeScript" /></a>&nbsp;&nbsp;&nbsp;
+  <a href="https://vite.dev" title="Vite"><img src="https://cdn.simpleicons.org/vite/646CFF" height="28" alt="Vite" /></a>&nbsp;&nbsp;&nbsp;
+  <a href="https://tailwindcss.com" title="Tailwind CSS"><img src="https://cdn.simpleicons.org/tailwindcss/06B6D4" height="28" alt="Tailwind CSS" /></a>&nbsp;&nbsp;&nbsp;
+  <a href="https://motion.dev" title="Motion"><img src="https://cdn.simpleicons.org/framer/0B0B0B/F2F2F0" height="28" alt="Motion" /></a>&nbsp;&nbsp;&nbsp;
+  <a href="https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API" title="HTML5 Canvas"><img src="https://cdn.simpleicons.org/html5/E34F26" height="28" alt="HTML5 Canvas" /></a>&nbsp;&nbsp;&nbsp;
+  <a href="https://pages.cloudflare.com" title="Cloudflare Pages"><img src="https://cdn.simpleicons.org/cloudflarepages/F38020" height="28" alt="Cloudflare Pages" /></a>
+</p>
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+## Local Development
+
+```bash
+npm install
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Build for production:
+
+```bash
+npm run lint
+npm run build
+```
