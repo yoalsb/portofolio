@@ -225,8 +225,8 @@
     ],
     "greetingId": "Halo! Mau kepoin apa nih soal Alif? Bisa tanya soal project, tech stack, homelab & security, Ayeuna Creative, atau cara ngontak dia.",
     "greetingEn": "Hey! Curious about Alif? Ask away about his projects, stack, security & homelab setup, Ayeuna Creative, or how to reach him.",
-    "refusalId": "Waduh, di luar jalur tuh haha. Di sini gua cuma bisa cerita soal Alif, project-projectnya, stack & security, sama Ayeuna Creative. Mau kepoin yang mana?",
-    "refusalEn": "Haha that's outside my lane. I only know Alif's world: his builds, tech stack, security & homelab setup, Ayeuna Creative, and how to reach him. What do you want to check out?",
+    "refusalId": "Waduh, itu agak di luar topik portofolio nih haha. Tapi kalau kamu ada rencana project, ajakan kerja sama, atau hal khusus yang mau dibahas langsung sama Alif, langsung aja kontak dia lewat halaman Contact atau LinkedIn ya!",
+    "refusalEn": "Haha that's a bit outside what I cover here. If you've got a project, collaboration idea, or anything specific to chat about, feel free to reach out to Alif directly via the Contact page or LinkedIn!",
     "extraSystemPrompt": "",
     "customNotes": [
       {

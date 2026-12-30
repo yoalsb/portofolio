@@ -130,10 +130,14 @@ const LEGACY_ROBOTIC_DEFAULTS = {
     'Halo! Saya asisten portofolio Alif Baha. Silakan tanya seputar profil, project, tech stack, security & DevOps, Ayeuna Creative, atau cara menghubungi Alif.',
   greetingEn:
     "Hi! I'm Alif Baha's portfolio assistant. Feel free to ask about his background, projects, tech stack, security & DevOps work, Ayeuna Creative, or how to reach him.",
-  refusalId:
+  refusalId: [
     'Maaf, saya khusus menjawab pertanyaan seputar portofolio Alif Baha (profil, project, tech stack, security/DevOps, Ayeuna Creative, dan kontak). Coba tanya hal terkait Alif ya!',
-  refusalEn:
+    'Waduh, di luar jalur tuh haha. Di sini gua cuma bisa cerita soal Alif, project-projectnya, stack & security, sama Ayeuna Creative. Mau kepoin yang mana?',
+  ],
+  refusalEn: [
     "Sorry, I'm scoped strictly to Alif Baha's portfolio (profile, projects, tech stack, security/DevOps, Ayeuna Creative, and contact info). Ask me anything about Alif's work!",
+    "Haha that's outside my lane. I only know Alif's world: his builds, tech stack, security & homelab setup, Ayeuna Creative, and how to reach him. What do you want to check out?",
+  ],
 }
 
 export const DEFAULT_CONFIG: PortfolioConfig = {
@@ -174,9 +178,9 @@ export const DEFAULT_CONFIG: PortfolioConfig = {
     greetingEn:
       "Hey! Curious about Alif? Ask away about his projects, stack, security & homelab setup, Ayeuna Creative, or how to reach him.",
     refusalId:
-      'Waduh, di luar jalur tuh haha. Di sini gua cuma bisa cerita soal Alif, project-projectnya, stack & security, sama Ayeuna Creative. Mau kepoin yang mana?',
+      'Waduh, itu agak di luar topik portofolio nih haha. Tapi kalau kamu ada rencana project, ajakan kerja sama, atau hal khusus yang mau dibahas langsung sama Alif, langsung aja kontak dia lewat halaman Contact atau LinkedIn ya!',
     refusalEn:
-      "Haha that's outside my lane. I only know Alif's world: his builds, tech stack, security & homelab setup, Ayeuna Creative, and how to reach him. What do you want to check out?",
+      "Haha that's a bit outside what I cover here. If you've got a project, collaboration idea, or anything specific to chat about, feel free to reach out to Alif directly via the Contact page or LinkedIn!",
     extraSystemPrompt: '',
     customNotes: [
       {
@@ -253,12 +257,12 @@ export function mergeConfig(incoming: Partial<PortfolioConfig> | null | undefine
           : incoming.rag.greetingEn,
       refusalId:
         !incoming.rag?.refusalId ||
-        incoming.rag.refusalId === LEGACY_ROBOTIC_DEFAULTS.refusalId
+        LEGACY_ROBOTIC_DEFAULTS.refusalId.includes(incoming.rag.refusalId)
           ? DEFAULT_CONFIG.rag.refusalId
           : incoming.rag.refusalId,
       refusalEn:
         !incoming.rag?.refusalEn ||
-        incoming.rag.refusalEn === LEGACY_ROBOTIC_DEFAULTS.refusalEn
+        LEGACY_ROBOTIC_DEFAULTS.refusalEn.includes(incoming.rag.refusalEn)
           ? DEFAULT_CONFIG.rag.refusalEn
           : incoming.rag.refusalEn,
       routes: Array.isArray(incoming.rag?.routes) ? incoming.rag.routes : DEFAULT_CONFIG.rag.routes,

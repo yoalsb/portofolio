@@ -19,6 +19,7 @@ export interface RetrievalResult {
 export type QueryIntent =
   | { kind: 'greeting'; lang: 'id' | 'en' }
   | { kind: 'off_topic'; lang: 'id' | 'en'; reason: string }
+  | { kind: 'opportunity'; lang: 'id' | 'en' }
   | { kind: 'portfolio'; lang: 'id' | 'en'; isFollowUp: boolean }
 
 export function buildKnowledgeBase(config: PortfolioConfig = DEFAULT_CONFIG): KnowledgeChunk[] {
@@ -120,13 +121,19 @@ export function buildKnowledgeBase(config: PortfolioConfig = DEFAULT_CONFIG): Kn
     {
       id: 'contact',
       label: 'contact/links',
-      title: 'Contact, Pricing & Availability',
-      content: `${owner.contactIntro} Project pricing, fees, and timelines depend on scope, so reach out directly to discuss. Email: ${owner.email}. LinkedIn: ${owner.linkedinUrl}. GitHub: ${owner.githubUrl}.`,
+      title: 'Contact, Collaboration, Services & Availability',
+      content: `${owner.contactIntro} Open for partnerships, collaborations (kerjasama), freelance/full-time roles, consulting, speaking/events, and Ayeuna Creative orders (custom merchandise, 3D printing, and web development). Pricing and timelines depend on scope, so reach out directly via Contact, Email (${owner.email}), LinkedIn (${owner.linkedinUrl}), or GitHub (${owner.githubUrl}).`,
       keywords: [
         'contact', 'kontak', 'hubungi', 'email', 'mail', 'hire', 'rekrut', 'magang', 'intern',
-        'kerja', 'freelance', 'collab', 'kolaborasi', 'bareng', 'linkedin', 'github', 'reach',
-        'sosmed', 'available', 'availability', 'open', 'rate', 'harga', 'berapa', 'biaya',
-        'tarif', 'budget', 'pricing', 'price', 'cost', 'fee', 'jasa', 'order', 'pesan',
+        'kerja', 'kerjasama', 'partner', 'partnership', 'freelance', 'collab', 'kolab',
+        'kolaborasi', 'bareng', 'linkedin', 'github', 'reach', 'sosmed', 'available',
+        'availability', 'open', 'rate', 'harga', 'berapa', 'biaya', 'tarif', 'budget',
+        'pricing', 'price', 'cost', 'fee', 'jasa', 'order', 'pesan', 'bisnis', 'business',
+        'klien', 'client', 'tawaran', 'penawaran', 'offer', 'opportunity', 'peluang',
+        'lowongan', 'loker', 'vacancy', 'diskusi', 'ngobrol', 'meeting', 'konsultasi',
+        'consult', 'sponsor', 'endorse', 'vendor', 'merch', 'merchandise', 'lanyard',
+        'print', 'cetak', 'website', 'web', 'landing', 'speaker', 'pembicara', 'mentor',
+        'workshop', 'event', 'startup', 'agency', 'ngajak', 'ajak', 'tertarik', 'minat',
       ],
       panel: { kind: 'contact' },
     },
@@ -152,6 +159,9 @@ const ID_CUES = new Set([
   'hubungi', 'ceritain', 'jelasin', 'lanjut', 'detailnya', 'punya', 'pakai', 'pake',
   'projectnya', 'stacknya', 'kuliah', 'kampus', 'tes', 'woy', 'dia', 'kamu', 'lu', 'lo',
   'gua', 'gw', 'aku', 'saya', 'ya', 'yah', 'nih', 'sih', 'kok', 'tuh', 'deh', 'pesan',
+  'kerjasama', 'kolab', 'kolaborasi', 'ngajak', 'ajak', 'diskusi', 'ngobrol', 'tawaran',
+  'penawaran', 'tertarik', 'minat', 'lowongan', 'loker', 'bisnis', 'klien', 'butuh', 'cari',
+  'bantu', 'konsultasi', 'cetak', 'website', 'pembicara', 'event', 'komunitas',
 ])
 
 const GREETING_PATTERNS = [
@@ -169,13 +179,23 @@ const PROMPT_INJECTION_PATTERNS = [
   /\b(jailbreak|dan\s+mode|developer\s+mode|act\s+as\s+a\s+chef|pretend\s+you\s+are\s+not)\b/i,
 ]
 
+const BENEFICIAL_OPPORTUNITY_PATTERNS = [
+  /\b(kerja\s*sama|kerjasama|kolab(orasi)?|collab(orate|oration)?|partner(ship)?|co-?founder|networking)\b/i,
+  /\b(hire|hiring|rekrut|recruit(ing|er)?|lowongan|loker|vacancy|intern(ship)?|magang|full-?time|part-?time|freelance|contract)\b/i,
+  /\b(ngajak|ajak|invite|undang|tawaran|penawaran|offer|opportunity|peluang|pitch|proposal|sponsor(ship)?|endorse|vendor)\b/i,
+  /\b(butuh|cari|looking\s+for|need)\s+.{0,32}\b(dev(eloper)?|engineer|programmer|web|website|app|aplikasi|security|audit|pentest|devops|server|merch|lanyard|3d|studio)\b/i,
+  /\b(bikin|buat|order|pesan|jasa|beli)\s+.{0,24}\b(web(site)?|landing\s*page|aplikasi|app|sistem|merch(andise)?|lanyard|3d\s*print|custom|produksi)\b/i,
+  /\b(diskusi|ngobrol|meeting|meet|call|konsultasi|consult|chat\s+langsung|hubungin?|kontak|contact)\b/i,
+  /\b(speaker|pembicara|narasumber|mentor|workshop|seminar|webinar|hackathon|event)\b/i,
+]
+
 const OFF_TOPIC_TASK_PATTERNS = [
   // Recipes / cooking / food
   /\b(resep|masak|masakan|memasak|goreng|tumis|panggang|bumbu|recipe|cook|cooking|bake|baking|ingredients?)\b/i,
-  // Build me generic code / homework / calculator / essay / poem / story
+  // Build me generic homework / calculator / essay / poem / story
   /\b(kalkulator|calculator|todo\s*app|snake\s*game|tic\s*tac\s*toe|fibonacci|sorting\s*algorithm|fizzbuzz|hello\s*world)\b/i,
   /\b(buatkan|bikinin|bikin(kan)?|tulis(kan)?|kerjakan|jawab(kan)?)\s+(saya\s+|aku\s+|gua\s+|gw\s+)?(kode|code|program|script|skrip|fungsi|function|puisi|pantun|cerpen|cerita|artikel|esai|essay|makalah|tugas|pr|soal|lagu|lirik|surat)\b/i,
-  /\b(write|generate|create|build|make|code|solve)\s+(me\s+)?(a\s+|an\s+)?(code|program|script|function|app|poem|story|essay|homework|math|equation|joke|song|lyrics|email\s+template)\b/i,
+  /\b(write|generate|create|build|make|code|solve)\s+(me\s+)?(a\s+|an\s+)?(code|program|script|function|poem|story|essay|homework|math|equation|joke|song|lyrics)\b/i,
   // General trivia / unrelated domains
   /\b(cuaca|weather|ramalan|zodiak|horoscope|presiden|president|ibu\s*kota|capital\s+of|harga\s+saham|bitcoin|crypto\s+price|translate\s+this|terjemahkan\s+teks)\b/i,
 ]
@@ -238,7 +258,12 @@ export function classifyUserIntent(
     return { kind: 'off_topic', lang, reason: 'prompt-injection' }
   }
 
-  // 3. Explicit off-topic requests (recipes, building a calculator, homework, essays, etc.)
+  // 3. Beneficial / business / collaboration / hiring / service inquiries are ALWAYS welcomed
+  if (BENEFICIAL_OPPORTUNITY_PATTERNS.some((rx) => rx.test(trimmed))) {
+    return { kind: 'opportunity', lang }
+  }
+
+  // 4. Explicit off-topic requests (recipes, building a calculator, homework, essays, etc.)
   //    Allowed only if the user is explicitly asking about Alif / his portfolio projects.
   if (
     !mentionsOwnerOrPortfolio(trimmed, config) &&
@@ -247,7 +272,7 @@ export function classifyUserIntent(
     return { kind: 'off_topic', lang, reason: 'off-topic-task' }
   }
 
-  // 4. Short conversational follow-up when a portfolio thread is already active
+  // 5. Short conversational follow-up when a portfolio thread is already active
   const isFollowUp =
     hasConversationHistory && FOLLOWUP_PATTERNS.some((rx) => rx.test(trimmed))
 

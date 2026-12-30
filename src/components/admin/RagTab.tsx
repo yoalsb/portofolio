@@ -32,7 +32,7 @@ export function RagTab() {
     setRagTestLoading(true)
     setRagTestError(null)
     try {
-      const res = await queryAlifRag(q, [], 'casual', config, secrets)
+      const res = await queryAlifRag(q, [], 'casual', config, secrets, { throwOnError: true })
       const secStr =
         res.metrics.latencyMs >= 1000
           ? `${(res.metrics.latencyMs / 1000).toFixed(2)}s`
