@@ -781,9 +781,25 @@ export const LighthouseBeamCanvas = memo(function LighthouseBeamCanvas({
 
     let W = 0
     let H = 0
+    let dpr = 1
     let cachedGrad: CanvasGradient | null = null
     let cachedGradKey = ''
+    let lighthouseSprite: HTMLCanvasElement | null = null
+    let spriteBaseY = 0
     let needsDraw = true
+
+    const rebuildLighthouseSprite = () => {
+      if (W === 0 || H === 0) return
+      const off = document.createElement('canvas')
+      off.width = Math.floor(W * dpr)
+      off.height = Math.floor(H * dpr)
+      const octx = off.getContext('2d')
+      if (!octx) return
+      octx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      spriteBaseY = H - 68
+      drawLighthouseLineart(octx, W * 0.5, spriteBaseY + 6, W, H, 0, 1, false)
+      lighthouseSprite = off
+    }
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect()
@@ -792,12 +808,13 @@ export const LighthouseBeamCanvas = memo(function LighthouseBeamCanvas({
       if (W === 0 || H === 0) return
       const isMobile = isCoarsePointer || W < 768
       const maxDpr = isMobile ? 1.25 : 2
-      const dpr = Math.min(window.devicePixelRatio || 1, maxDpr)
+      dpr = Math.min(window.devicePixelRatio || 1, maxDpr)
       canvas.width = Math.floor(W * dpr)
       canvas.height = Math.floor(H * dpr)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       cachedGrad = null
       cachedGradKey = ''
+      rebuildLighthouseSprite()
       needsDraw = true
     }
 
@@ -824,10 +841,13 @@ export const LighthouseBeamCanvas = memo(function LighthouseBeamCanvas({
 
     let rafId = 0
     let lastDrawTime = 0
+    let lastFrameNow = 0
 
     const render = (now: number) => {
       rafId = window.requestAnimationFrame(render)
       if (W === 0 || H === 0) return
+      const dt = lastFrameNow > 0 ? Math.min(0.05, Math.max(0.001, (now - lastFrameNow) / 1000)) : 0.016
+      lastFrameNow = now
 
       const {
         beamWide: wide,
@@ -873,7 +893,7 @@ export const LighthouseBeamCanvas = memo(function LighthouseBeamCanvas({
 
       const toggleActive =
         s.toggleStart >= 0 && now - s.toggleStart < s.toggleDuration
-      const desiredAim = (px - 0.5) * 0.42
+      const desiredAim = (px - 0.5) * (wide ? 0.42 : 0.92)
       const desiredArtAlpha = chatting ? 0.36 : 0.78
       const desiredHorizon = chatting ? (W < 640 ? 132 : 120) : W < 640 ? 74 : 68
       const desiredHoverGlow = !wide && hoveringBeam ? 1 : 0
@@ -885,14 +905,14 @@ export const LighthouseBeamCanvas = memo(function LighthouseBeamCanvas({
         Math.abs(desiredHorizon - s.horizonOffset) > 0.4 ||
         Math.abs(desiredArtAlpha - s.artAlpha) > 0.005 ||
         Math.abs(desiredHoverGlow - s.hoverGlow) > 0.005 ||
-        Math.abs(desiredAim - s.aim) > 0.004
+        Math.abs(desiredAim - s.aim) > (wide ? 0.004 : 0.0006)
 
       // Freeze settled idle redraws while typing on mobile so keystrokes get 100% of the main thread
       if (typingOnMobile && !isAnimating && !needsDraw) {
         return
       }
 
-      // Throttle settled idle cloud drift on mobile to ~24 FPS (full 60 FPS during beam motion/scan)
+      // Throttle settled idle cloud drift on mobile to ~24 FPS (full native FPS during beam motion/gyro/scan)
       if (isMobile && !isAnimating && !needsDraw && now - lastDrawTime < 42) {
         return
       }
@@ -936,10 +956,12 @@ export const LighthouseBeamCanvas = memo(function LighthouseBeamCanvas({
         s.aperture = wide ? 1.0 : NARROW_APERTURE
       }
 
-      s.aim += (desiredAim - s.aim) * 0.06
-      s.artAlpha += (desiredArtAlpha - s.artAlpha) * 0.08
-      s.horizonOffset += (desiredHorizon - s.horizonOffset) * (reduced ? 1 : 0.12)
-      s.hoverGlow += (desiredHoverGlow - s.hoverGlow) * 0.14
+      // Frame-rate independent exponential smoothing (silky at 60Hz, 90Hz, and 120Hz!)
+      const aimAlpha = 1 - Math.exp(-(wide ? 5.5 : 14) * dt)
+      s.aim += (desiredAim - s.aim) * aimAlpha
+      s.artAlpha += (desiredArtAlpha - s.artAlpha) * (1 - Math.exp(-6 * dt))
+      s.horizonOffset += (desiredHorizon - s.horizonOffset) * (reduced ? 1 : 1 - Math.exp(-8 * dt))
+      s.hoverGlow += (desiredHoverGlow - s.hoverGlow) * (1 - Math.exp(-10 * dt))
 
       if (st === 'retrieving' && !reduced) {
         s.sweepPhase += 0.085
@@ -1041,17 +1063,30 @@ export const LighthouseBeamCanvas = memo(function LighthouseBeamCanvas({
         }
       }
 
-      // 7. Hand-crafted Architectural Lineart Lighthouse (Mercusuar) inside the golden beam!
-      drawLighthouseLineart(
-        ctx,
-        ox,
-        oy + 6,
-        W,
-        H,
-        now,
-        s.artAlpha,
-        st === 'retrieving',
-      )
+      // 7. Hand-crafted Architectural Lineart Lighthouse (cached offscreen sprite -> single GPU blit!)
+      if (lighthouseSprite) {
+        ctx.save()
+        ctx.globalAlpha = s.artAlpha
+        ctx.drawImage(lighthouseSprite, 0, oy - spriteBaseY, W, H)
+        ctx.restore()
+      } else {
+        drawLighthouseLineart(ctx, ox, oy + 6, W, H, now, s.artAlpha, st === 'retrieving')
+      }
+
+      // Dynamic Fresnel lens pulse overlay only while retrieving
+      if (st === 'retrieving') {
+        const th = Math.min(H * 0.64, W * 1.15, 470)
+        const sc = th / 420
+        const lensY = oy + 6 - 314 * sc
+        const pulse = 0.45 + 0.35 * Math.sin(now * 0.015)
+        const lensGlow = ctx.createRadialGradient(ox, lensY, 2, ox, lensY, 38 * sc)
+        lensGlow.addColorStop(0, `rgba(255, 254, 236, ${pulse})`)
+        lensGlow.addColorStop(1, 'rgba(255, 220, 80, 0)')
+        ctx.fillStyle = lensGlow
+        ctx.beginPath()
+        ctx.arc(ox, lensY, 38 * sc, 0, Math.PI * 2)
+        ctx.fill()
+      }
 
       // Luminous leading front edge while the vertical beam pours downward in Phase 1
       if (s.fill > 0.01 && s.fill < 0.995) {

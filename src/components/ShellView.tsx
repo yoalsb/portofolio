@@ -230,7 +230,7 @@ export function ShellView({ onClose, onOpenPanel }: ShellViewProps) {
     }
   }
 
-  // Lightweight gyroscope beam aiming — strictly active ONLY when Lighthouse is closed (narrow searchlight mode)
+  // Silky-smooth gyroscope beam aiming — strictly active ONLY when Lighthouse is closed (narrow searchlight mode)
   useEffect(() => {
     if (beamWide) {
       // Detach immediately when opened wide and gently re-center beam
@@ -239,14 +239,11 @@ export function ShellView({ onClose, onOpenPanel }: ShellViewProps) {
     }
     if (typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return
 
-    let lastSample = 0
     let baseAlpha: number | null = null
+    let lastRawYaw: number | null = null
+    let smoothedYaw = 0
 
     const onOrientation = (e: DeviceOrientationEvent) => {
-      const now = performance.now()
-      if (now - lastSample < 32) return // ~30Hz sample cap to keep mobile CPU/battery light
-      lastSample = now
-
       if (typeof e.alpha === 'number') {
         if (baseAlpha === null) baseAlpha = e.alpha
         // Shortest signed yaw delta (-180..+180): rotating phone right decreases alpha, left increases alpha
@@ -254,19 +251,35 @@ export function ShellView({ onClose, onOpenPanel }: ShellViewProps) {
         if (delta > 180) delta -= 360
         if (delta < -180) delta += 360
 
-        const yawRight = -delta
+        let yawRight = -delta
+        // Suppress single-frame magnetometer/gimbal-lock spikes near vertical hold
+        if (lastRawYaw !== null) {
+          const step = yawRight - lastRawYaw
+          if (Math.abs(step) > 18) {
+            yawRight = lastRawYaw + Math.sign(step) * 8
+          }
+        }
+        lastRawYaw = yawRight
+
         // Softly follow if user turns past ±45deg so the beam never feels stuck at the edge
         if (yawRight > 45) {
           baseAlpha = (baseAlpha - (yawRight - 45) + 360) % 360
+          yawRight = 45
+          lastRawYaw = 45
         } else if (yawRight < -45) {
           baseAlpha = (baseAlpha - (yawRight + 45) + 360) % 360
+          yawRight = -45
+          lastRawYaw = -45
         }
 
-        const clamped = Math.max(-40, Math.min(40, yawRight))
-        pointerXRef.current = 0.5 + (clamped / 40) * 0.46
+        // Low-pass filter sensor jitter before handing to 60-120fps canvas interpolation
+        smoothedYaw += (yawRight - smoothedYaw) * 0.28
+        const clamped = Math.max(-38, Math.min(38, smoothedYaw))
+        pointerXRef.current = 0.5 + (clamped / 38) * 0.48
       } else if (typeof e.gamma === 'number') {
         // Fallback for devices without yaw sensor
-        const clamped = Math.max(-35, Math.min(35, e.gamma))
+        smoothedYaw += (e.gamma - smoothedYaw) * 0.25
+        const clamped = Math.max(-35, Math.min(35, smoothedYaw))
         pointerXRef.current = 0.5 + (clamped / 35) * 0.46
       }
     }
