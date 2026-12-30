@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+@custom-variant hover-desktop (@media (hover: hover) and (pointer: fine) and (min-width: 1024px));
+
+:root {
+  --bg: #0b0b0b;
+  --tile: #161616;
+  --tile-hover: #1d1d1d;
+  --border: rgba(255, 255, 255, 0.08);
+  --fg: #f2f2f0;
+  --muted: #8c8c88;
+  --dim: #5a5a56;
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  @media (min-width: 1024px) {
+    html {
+      scroll-snap-type: y mandatory;
+    }
+  }
+
+  html,
+  body {
+    margin: 0;
+    background-color: var(--bg);
+    color: var(--fg);
+    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+
+  ::selection {
+    background-color: #f2f2f0;
+    color: #0b0b0b;
+  }
+}
+
+.font-mono-clean {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Crisp Ryo-style editorial link underline */
+.ryo-link {
+  position: relative;
+  text-decoration: underline;
+  text-decoration-color: rgba(242, 242, 240, 0.34);
+  text-underline-offset: 5px;
+  text-decoration-thickness: 1px;
+  transition: color 0.18s ease, text-decoration-color 0.18s ease;
+}
+
+.ryo-link:hover {
+  color: #ffffff;
+  text-decoration-color: #ffffff;
+}
+
+.ryo-headline-link {
+  text-decoration: underline;
+  text-decoration-color: rgba(242, 242, 240, 0.36);
+  text-underline-offset: 0.14em;
+  text-decoration-thickness: 0.045em;
+  transition: text-decoration-color 0.2s ease, opacity 0.2s ease;
+}
+
+.ryo-headline-link:hover {
+  text-decoration-color: #ffffff;
+}
+
+@layer base {
+  :focus-visible {
+    outline: 1.5px solid #f2f2f0;
+    outline-offset: 4px;
+  }
+}
