@@ -6,6 +6,7 @@ interface KVNamespaceLike {
 interface Env {
   PORTFOLIO_KV?: KVNamespaceLike
   ADMIN_PASSCODE?: string
+  VITE_ADMIN_PASSCODE?: string
 }
 
 interface StoredRoute {
@@ -80,7 +81,7 @@ export const onRequestPost = async (context: {
     )
   }
 
-  const expectedPin = (env.ADMIN_PASSCODE || 'alif2026').trim()
+  const expectedPin = (env.ADMIN_PASSCODE || env.VITE_ADMIN_PASSCODE || 'alif2026').trim()
   const providedPin = (request.headers.get('X-Admin-Passcode') || '').trim()
 
   if (!providedPin || !constantTimeEqual(providedPin, expectedPin)) {
