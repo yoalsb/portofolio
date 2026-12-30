@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { usePortfolio } from '../hooks/usePortfolio'
 import type { ContributionDay } from '../hooks/useGithubContributions'
 import type { ActivePanel } from './BramGridView'
-import { TechRow } from './TechIcon'
+import { TechLogoStrip, TechRow } from './TechIcon'
+import { WorkBentoPreview } from './WorkBentoPreview'
 
 interface DetailOverlayProps {
   panel: ActivePanel
@@ -348,32 +349,50 @@ ${capabilities.map((c) => `- ${c.area}: ${c.items.join(', ')}`).join('\n')}
           </div>
         )}
 
-        {/* ================= WORK LIST OR SINGLE CASE STUDY ================= */}
+        {/* ================= WORK BENTO GRID OR SINGLE CASE STUDY ================= */}
         {panel.kind === 'work' && !activeWork && (
           <div>
             <h1 className="text-3xl font-medium tracking-[-0.03em] sm:text-4xl md:text-5xl">
               Selected Work
             </h1>
-            <div className="mt-8 divide-y divide-white/10 border-y border-white/10 sm:mt-12">
-              {works.map((work) => (
-                <button
-                  key={work.slug}
-                  type="button"
-                  onClick={() => onSelectWork(work.slug)}
-                  className="group flex w-full cursor-pointer flex-col gap-2 py-5 text-left transition-colors active:opacity-75 sm:flex-row sm:items-baseline sm:justify-between sm:py-7"
-                >
-                  <div>
-                    <h2 className="text-xl font-medium tracking-[-0.02em] text-[#F2F2F0] transition-transform duration-200 group-hover:translate-x-1.5 sm:text-2xl">
-                      {work.title}
-                    </h2>
-                    <p className="mt-1.5 max-w-xl text-sm text-[#8C8C88]">{work.tagline}</p>
-                  </div>
-                  <div className="font-mono-clean flex shrink-0 items-center gap-4 text-xs text-[#8C8C88]">
-                    <span>{work.category}</span>
-                    <span>{work.year}</span>
-                  </div>
-                </button>
-              ))}
+
+            {/* Asymmetric modular bento matching homepage aesthetic: 1 col phone -> 2 col tablet -> 12-col rhythm desktop */}
+            <div className="mt-8 grid grid-cols-1 gap-3.5 sm:mt-10 sm:grid-cols-2 md:grid-cols-12 md:gap-4">
+              {works.map((work, idx) => {
+                // Alternating asymmetric rhythm: 7+5, 5+7, 6+6
+                const desktopSpan =
+                  idx % 6 === 0 || idx % 6 === 3
+                    ? 'md:col-span-7'
+                    : idx % 6 === 1 || idx % 6 === 2
+                      ? 'md:col-span-5'
+                      : 'md:col-span-6'
+
+                return (
+                  <button
+                    key={work.slug}
+                    type="button"
+                    onClick={() => onSelectWork(work.slug)}
+                    className={`group flex cursor-pointer flex-col rounded-[14px] bg-[#141413] p-3 text-left transition-colors duration-200 hover:bg-[#191918] active:scale-[0.99] sm:p-3.5 ${desktopSpan}`}
+                  >
+                    <WorkBentoPreview kind={work.previewKind} title={work.title} compact />
+
+                    <div className="mt-3.5 flex flex-1 flex-col justify-between px-1 pb-1 sm:mt-4">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <h2 className="text-lg font-medium tracking-[-0.02em] text-[#F2F2F0] sm:text-[20px]">
+                          {work.title}
+                        </h2>
+                        <span className="font-mono-clean shrink-0 text-[11px] text-[#6B6B65] transition-colors group-hover:text-[#F2F2F0]">
+                          {work.year} →
+                        </span>
+                      </div>
+
+                      <div className="mt-3 flex items-center justify-between gap-3">
+                        <TechLogoStrip items={work.stack} />
+                      </div>
+                    </div>
+                  </button>
+                )
+              })}
             </div>
           </div>
         )}
@@ -381,23 +400,70 @@ ${capabilities.map((c) => `- ${c.area}: ${c.items.join(', ')}`).join('\n')}
         {panel.kind === 'work' && activeWork && (
           <div>
             <div className="font-mono-clean text-xs uppercase tracking-[0.06em] text-[#8C8C88]">
-              {activeWork.category} · {activeWork.year} · {activeWork.role}
+              {activeWork.category} · {activeWork.year}
             </div>
-            {activeWork.slug === owner.studioWorkSlug && (
-              <div className="mt-5">
-                <img
-                  src="/ayeuna-logo.png"
-                  alt={owner.studio}
-                  className="h-10 w-auto object-contain sm:h-12"
-                />
-              </div>
-            )}
             <h1 className="mt-3 text-3xl font-medium tracking-[-0.03em] sm:text-4xl md:text-5xl">
               {activeWork.title}
             </h1>
             <p className="mt-4 text-[15.5px] leading-relaxed text-[#A8A8A4] sm:mt-5 sm:text-[17px]">
               {activeWork.summary}
             </p>
+
+            {/* Tech Stack Logos + Live Demo & GitHub Actions */}
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+              <TechLogoStrip items={activeWork.stack} size="md" />
+
+              {(activeWork.liveUrl || activeWork.repoUrl) && (
+                <div className="font-mono-clean flex flex-wrap gap-x-6 gap-y-2 text-xs uppercase tracking-[0.06em]">
+                  {activeWork.liveUrl && (
+                    <a
+                      href={activeWork.liveUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="ryo-link inline-flex min-h-[44px] items-center gap-2 uppercase text-[#F2F2F0]"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        className="h-3.5 w-3.5 shrink-0"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <circle cx="12" cy="12" r="9.5" />
+                        <path d="M2.5 12h19" />
+                        <path d="M12 2.5a14.5 14.5 0 0 1 0 19 14.5 14.5 0 0 1 0-19Z" />
+                      </svg>
+                      <span>Live ↗</span>
+                    </a>
+                  )}
+                  {activeWork.repoUrl && (
+                    <a
+                      href={activeWork.repoUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="ryo-link inline-flex min-h-[44px] items-center gap-2 uppercase text-[#A8A8A4] hover:text-[#F2F2F0]"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        className="h-3.5 w-3.5 shrink-0 fill-current"
+                        aria-hidden="true"
+                      >
+                        <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
+                      </svg>
+                      <span>GitHub ↗</span>
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Case Study Visual Stage */}
+            <div className="mt-7 rounded-[14px] bg-[#141413] p-3 sm:mt-9 sm:p-4">
+              <WorkBentoPreview kind={activeWork.previewKind} title={activeWork.title} />
+            </div>
 
             <div className="mt-9 grid gap-8 border-y border-white/10 py-8 sm:mt-12 sm:grid-cols-2 sm:gap-10 sm:py-10">
               <div>

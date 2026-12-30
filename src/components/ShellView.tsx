@@ -230,7 +230,7 @@ export function ShellView({ onClose, onOpenPanel }: ShellViewProps) {
     }
   }
 
-  // Silky-smooth gyroscope beam aiming — strictly active ONLY when Lighthouse is closed (narrow searchlight mode)
+  // Silky-smooth gyroscope beam aiming, strictly active ONLY when Lighthouse is closed (narrow searchlight mode)
   useEffect(() => {
     if (beamWide) {
       // Detach immediately when opened wide and gently re-center beam

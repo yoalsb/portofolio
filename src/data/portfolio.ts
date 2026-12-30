@@ -3,14 +3,27 @@ export interface WorkItem {
   title: string
   tagline: string
   year: string
-  category: 'Full-Stack' | 'Security' | 'DevOps' | 'Studio & Web'
+  category: 'Full-Stack' | 'AI & Tooling' | 'DevOps' | 'IoT' | 'Security' | 'Studio & Web'
   role: string
   stack: string[]
   summary: string
   problem: string
   solution: string
   specs: Array<{ label: string; value: string }>
-  previewKind: 'ayeuna' | 'db' | 'homelab' | 'sec'
+  previewKind:
+    | 'openchess'
+    | 'snapwithfriends'
+    | 'ppta'
+    | 'sheepstock'
+    | 'serverdashboard'
+    | 'iot'
+    | 'library'
+    | 'ayeuna'
+    | 'db'
+    | 'homelab'
+    | 'sec'
+  repoUrl?: string
+  liveUrl?: string
 }
 
 export const OWNER = {
@@ -20,92 +33,185 @@ export const OWNER = {
   githubUrl: 'https://github.com/yoalsb',
   linkedinUrl: 'https://www.linkedin.com/in/alifbaha/',
   location: 'Bogor, Indonesia',
-  email: 'hello@alif.space',
+  email: 'alifbaha@apps.ipb.ac.id',
   studio: 'Ayeuna Creative',
 }
 
 export const WORKS: WorkItem[] = [
   {
-    slug: 'queryplan-lab',
-    title: 'QueryPlan Visual Lab',
-    tagline: 'Interactive PostgreSQL execution plan explorer for Database Systems lab classes.',
+    slug: 'openchess',
+    title: 'OpenChess',
+    tagline: 'Open-source chess training platform with 2,000+ ECO lines & Stockfish 19 review.',
     year: '2026',
     category: 'Full-Stack',
-    role: 'Database Systems TA & Developer',
-    stack: ['Next.js', 'TypeScript', 'PostgreSQL', 'Supabase'],
+    role: 'Creator & Full-Stack Developer',
+    stack: ['React', 'TypeScript', 'Vite', 'Supabase', 'Vercel'],
     summary:
-      'Turns raw PostgreSQL EXPLAIN ANALYZE JSON output into an interactive visual tree so students can see exactly how B-Tree indexes, joins, and sequential scans affect query cost.',
+      'Free, open-source chess training platform featuring 49 curated opening courses expanded with 2,000+ Lichess CC0 ECO variations, spaced repetition drills, structured learning paths, and local Stockfish 19 game review.',
     problem:
-      'Computer Science students often struggle to connect textbook indexing theory with nested text output in psql.',
+      'Many chess study platforms lock opening repertoires, spaced repetition drills, and deep engine analysis behind expensive subscriptions.',
     solution:
-      'Built a parser and interactive SVG tree viewer that highlights sequential scan bottlenecks, row-estimate drift, and before/after index improvements side by side.',
+      'Built an interactive browser-based trainer combining Learn, Practice, Drill, Time Trial, Puzzles, and on-demand Stockfish 19 line expansion with Supabase persistence.',
     specs: [
-      { label: 'Database', value: 'PostgreSQL 16 EXPLAIN (FORMAT JSON)' },
-      { label: 'Stack', value: 'Next.js, TypeScript, Tailwind CSS' },
-      { label: 'Context', value: 'Database Systems Teaching Assistant tool' },
+      { label: 'Engine', value: 'Local Stockfish 19 Game Review' },
+      { label: 'Content', value: '49 courses · 2,000+ Lichess ECO lines' },
+      { label: 'Stack', value: 'React, TypeScript, Vite, Supabase' },
     ],
-    previewKind: 'db',
+    previewKind: 'openchess',
+    repoUrl: 'https://github.com/yoalsb/OpenChess',
+    liveUrl: 'https://openchess-seven.vercel.app',
   },
   {
-    slug: 'homelab-devops-stack',
-    title: 'Linux Homelab & DevOps Stack',
-    tagline: 'Self-hosted Docker infrastructure, WireGuard access, and automated backup verification.',
+    slug: 'snapwithfriends',
+    title: 'Snap With Friends',
+    tagline: 'Offline-first desktop photobooth with DSLR USB control and 4R 300 DPI multi-printer.',
+    year: '2026',
+    category: 'Full-Stack',
+    role: 'Lead Developer & Designer',
+    stack: ['Electron', 'React', 'TypeScript', 'Sharp', 'Cloudflare'],
+    summary:
+      'Offline-first Windows desktop photobooth built with Electron, React, TypeScript, and Sharp. Supports direct USB DSLR/Mirrorless cameras, 4R 300 DPI multi-printer presets, and a Cloudflare Worker cloud gallery.',
+    problem:
+      'Event photobooth operators need reliable offline capture, instant high-DPI printing, and quick QR gallery sharing without heavy recurring SaaS licensing.',
+    solution:
+      'Engineered an Electron desktop app with fast Sharp image compositing, customizable frame templates, multi-printer preset switching, and a companion Cloudflare Worker gallery.',
+    specs: [
+      { label: 'Platform', value: 'Windows Desktop (Electron, offline-first)' },
+      { label: 'Capture & Print', value: 'Direct USB DSLR + 4R 300 DPI presets' },
+      { label: 'Gallery', value: 'Cloudflare Worker + swfriends.my.id' },
+    ],
+    previewKind: 'snapwithfriends',
+    repoUrl: 'https://github.com/yoalsb/SnapWithFriends',
+    liveUrl: 'https://swfriends.my.id',
+  },
+  {
+    slug: 'ppta-ipb-skills',
+    title: 'PPTA IPB 2026 Skill',
+    tagline: 'Modular Agent Skill for IPB University 2026 thesis guidelines & CSE 9th citations.',
+    year: '2026',
+    category: 'AI & Tooling',
+    role: 'Author & Maintainer',
+    stack: ['Markdown', 'Claude', 'Gemini', 'Git'],
+    summary:
+      'Open-source modular Agent Skill distilling IPB University 2026 thesis formatting rules (Peraturan Rektor No. 48/2025, Supplements 1–9, 18 official .dotx templates, EYD V, SI units, and CSE 9th citations) for Antigravity, Claude Code, Cursor, and Codex.',
+    problem:
+      'Students and developers constantly cross-check hundreds of pages of official thesis guidelines and updated 2026 citation rules while drafting or building formatting tools.',
+    solution:
+      'Structured the complete official rulebook into a modular, machine-readable Agent Skill with fast reference lookups so AI coding assistants audit and format drafts accurately.',
+    specs: [
+      { label: 'Standard', value: 'PPTA IPB 2026 (Perrek No. 48/2025)' },
+      { label: 'Compatibility', value: 'Antigravity, Claude Code, Cursor, Codex' },
+      { label: 'Adoption', value: '6 GitHub stars · Open-source' },
+    ],
+    previewKind: 'ppta',
+    repoUrl: 'https://github.com/yoalsb/ppta-ipb-skills',
+  },
+  {
+    slug: 'sheepstock',
+    title: 'SheepStock',
+    tagline: 'Modern sheep & goat livestock management platform with QR tagging and live dashboard.',
+    year: '2026',
+    category: 'Full-Stack',
+    role: 'Full-Stack Developer',
+    stack: ['Next.js', 'React', 'TypeScript', 'Supabase', 'PostgreSQL'],
+    summary:
+      'Modern livestock management web app designed to track, manage, and optimize sheep and goat farm operations using QR tagging, structured SQL records, and a real-time dashboard.',
+    problem:
+      'Manual paper logs make tracking individual livestock health, lineage, weight history, and inventory slow and error-prone as herds grow.',
+    solution:
+      'Built a Next.js 16 + React 19 + Supabase web platform where each animal is linked to a scannable QR tag tied to real-time farm analytics and PostgreSQL storage.',
+    specs: [
+      { label: 'Framework', value: 'Next.js 16 & React 19 (TypeScript)' },
+      { label: 'Backend', value: 'Supabase + PostgreSQL' },
+      { label: 'Key Feature', value: 'QR Tagging & real-time farm dashboard' },
+    ],
+    previewKind: 'sheepstock',
+    repoUrl: 'https://github.com/yoalsb/sheepstock',
+  },
+  {
+    slug: 'serverdashboard',
+    title: "ULTRADOT's HQ",
+    tagline: 'Zero-dependency Node.js VPS monitoring dashboard with built-in auth middleware.',
     year: '2026',
     category: 'DevOps',
-    role: 'Systems & Infrastructure',
-    stack: ['Linux', 'Docker', 'WireGuard', 'PostgreSQL', 'Bash'],
+    role: 'Systems & Backend Developer',
+    stack: ['Node.js', 'JavaScript', 'HTML5', 'CSS', 'Linux'],
     summary:
-      'A personal Linux server environment running isolated containerized services behind reverse proxies, private WireGuard tunnels, and cron-driven encrypted PostgreSQL backups.',
+      'Lightweight, zero-dependency Node.js server dashboard for monitoring self-hosted VPS apps, live host metrics, and uptime status with a high-contrast Neobrutalism UI and built-in session cookie authentication.',
     problem:
-      'Deploying apps to managed platforms hides how networking, container isolation, firewalls, and disaster recovery actually behave under failure.',
+      'Full monitoring stacks can be heavy for small self-hosted VPS instances when you just want fast host metrics, uptime checks, and quick service controls.',
     solution:
-      'Structured segmented Docker networks with nftables drop-by-default rules, key-only SSH over WireGuard, and a weekly restore job that spins up a test container to prove every backup works.',
+      'Built purely on Node.js native modules (http, os, fs, child_process, crypto) with protected auth middleware and clean real-time service visibility.',
     specs: [
-      { label: 'Host', value: 'Ubuntu Server + Docker Compose' },
-      { label: 'Network', value: 'WireGuard VPN, zero exposed admin ports' },
-      { label: 'Reliability', value: 'Automated encrypted pg_dump + restore test' },
+      { label: 'Runtime', value: 'Pure Node.js (0 external dependencies)' },
+      { label: 'Security', value: 'Built-in session cookie auth middleware' },
+      { label: 'Purpose', value: 'Self-hosted VPS metrics & uptime monitor' },
     ],
-    previewKind: 'homelab',
+    previewKind: 'serverdashboard',
+    repoUrl: 'https://github.com/yoalsb/serverdashboard',
   },
   {
-    slug: 'appsec-auth-workbench',
-    title: 'AppSec & Auth Hardening Lab',
-    tagline: 'Practical security audit notes and hardened patterns for modern web backends.',
+    slug: 'sic6-innovatrix',
+    title: 'SIC6 Innovatrix',
+    tagline: 'ESP32 telemetry node with DHT11, PIR motion, OLED display, Flask API & MongoDB.',
     year: '2025',
-    category: 'Security',
-    role: 'Security Research & Backend',
-    stack: ['PostgreSQL RLS', 'TypeScript', 'Node.js', 'OWASP'],
+    category: 'IoT',
+    role: 'IoT & Backend Developer',
+    stack: ['Python', 'Flask', 'MongoDB', 'Espressif'],
     summary:
-      'A structured collection of reproducible vulnerability demos and secure implementations covering session handling, SSRF boundaries, SQL injection defenses, and Row-Level Security.',
+      'End-to-end IoT monitoring system using ESP32 with DHT11 temperature/humidity and PIR motion sensors, live SSD1306 OLED readout, Ubidots cloud telemetry, and a Flask REST API backed by MongoDB.',
     problem:
-      'Many full-stack templates ship authentication flows that look complete on the surface while leaving subtle authorization and token-handling gaps.',
+      'Raw microcontroller sensor readings are hard to inspect historically or integrate into web dashboards without a structured telemetry pipeline.',
     solution:
-      'Built minimal test harnesses for common OWASP web misconfigurations paired with verified, production-safe fixes using strict PostgreSQL RLS and server-side session checks.',
+      'Combined MicroPython firmware on ESP32 for local OLED display and motion alerts with WiFi ingestion into Ubidots and a Flask + MongoDB backend for persistent logging and analysis.',
     specs: [
-      { label: 'Focus', value: 'Auth flows, RLS policies, SSRF & API boundaries' },
-      { label: 'Methodology', value: 'Reproduce exploit locally, then verify patch' },
-      { label: 'Runtime', value: 'Node.js, TypeScript, PostgreSQL' },
+      { label: 'Hardware', value: 'ESP32, DHT11, PIR Motion & SSD1306 OLED' },
+      { label: 'Backend', value: 'Flask API + MongoDB + Ubidots' },
+      { label: 'Firmware', value: 'Python / MicroPython over WiFi' },
     ],
-    previewKind: 'sec',
+    previewKind: 'iot',
+    repoUrl: 'https://github.com/yoalsb/SIC6-Innovatrix',
+  },
+  {
+    slug: 'searchone-library',
+    title: 'SearchOne Library',
+    tagline: 'Digital library management system for book circulation, asset records & search.',
+    year: '2025',
+    category: 'Full-Stack',
+    role: 'Full-Stack & Database Developer',
+    stack: ['PHP', 'PostgreSQL', 'Tailwind CSS', 'HTML5'],
+    summary:
+      'Web-based digital library management platform (PerpusSMA) built with PHP 8, PostgreSQL, and Tailwind CSS to streamline book circulation, catalog search, and accurate asset tracking.',
+    problem:
+      'Manual borrowing ledgers slow down book lookup, borrowing/return tracking, and inventory audits in school libraries.',
+    solution:
+      'Designed a normalized PostgreSQL schema paired with a clean PHP 8 and Tailwind CSS interface for fast catalog search, loan status tracking, and inventory management.',
+    specs: [
+      { label: 'Backend', value: 'PHP 8 + PostgreSQL' },
+      { label: 'Frontend', value: 'Tailwind CSS, HTML5' },
+      { label: 'Scope', value: 'Catalog search, circulation & asset tracking' },
+    ],
+    previewKind: 'library',
+    repoUrl: 'https://github.com/yoalsb/searchone-library',
   },
   {
     slug: 'ayeuna-creative',
     title: 'Ayeuna Creative',
-    tagline: 'Independent studio and custom production workflow for physical merch and 3D prints.',
+    tagline: 'Creative studio offering custom merchandise, 3D printing, and web development.',
     year: '2025',
     category: 'Studio & Web',
     role: 'Founder & Builder',
-    stack: ['Next.js', 'TypeScript', 'CAD / 3D Print', 'Print Ops'],
+    stack: ['Next.js', 'TypeScript', 'Tailwind CSS', 'Blender'],
     summary:
-      'Started as a hands-on side venture producing custom woven lanyards and small-batch 3D-printed hardware, backed by clean web tooling for proofing and order tracking.',
+      'Independent creative studio offering custom merchandise (lanyards, apparel, event goods), small-batch 3D printing, and clean web development services backed by internal order-tracking tooling.',
     problem:
       'Small-batch custom production easily gets messy across chat threads, inconsistent print specs, and manual order status follow-ups.',
     solution:
-      'Standardized print templates, built lightweight web tracking for orders and specs, and combined digital design workflows with physical production.',
+      'Standardized print templates and paired physical production with lightweight web tooling for proofing, quotes, and client order tracking.',
     specs: [
+      { label: 'Services', value: 'Custom merch, 3D printing & web dev' },
       { label: 'Role', value: 'Founder, web tooling & production ops' },
-      { label: 'Web', value: 'Next.js proofing & order tracker' },
-      { label: 'Output', value: 'Custom lanyards, badges & FDM 3D parts' },
+      { label: 'Output', value: 'Lanyards, badges, FDM parts & web apps' },
     ],
     previewKind: 'ayeuna',
   },

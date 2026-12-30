@@ -27,8 +27,10 @@ export const KNOWN_TECH_SUGGESTIONS = [
 
 export const WORK_CATEGORIES: WorkItem['category'][] = [
   'Full-Stack',
-  'Security',
+  'AI & Tooling',
   'DevOps',
+  'IoT',
+  'Security',
   'Studio & Web',
 ]
 

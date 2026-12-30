@@ -119,6 +119,7 @@ export const PortfolioContext = createContext<PortfolioContextValue | null>(null
 
 const LEGACY_OWNER_DEFAULTS = {
   shortHandle: 'alif.space',
+  email: 'hello@alif.space',
   bioPrimary:
     'Computer Science undergrad and Database Systems Teaching Assistant based in Indonesia. I focus on full-stack engineering, Linux/DevOps infrastructure, and application security.',
   bioSecondary:
@@ -228,6 +229,10 @@ export function mergeConfig(incoming: Partial<PortfolioConfig> | null | undefine
         !incOwner.shortHandle || incOwner.shortHandle === LEGACY_OWNER_DEFAULTS.shortHandle
           ? DEFAULT_CONFIG.owner.shortHandle
           : incOwner.shortHandle,
+      email:
+        !incOwner.email || incOwner.email === LEGACY_OWNER_DEFAULTS.email
+          ? DEFAULT_CONFIG.owner.email
+          : incOwner.email,
       bioPrimary:
         !incOwner.bioPrimary || incOwner.bioPrimary === LEGACY_OWNER_DEFAULTS.bioPrimary
           ? DEFAULT_CONFIG.owner.bioPrimary
@@ -237,7 +242,16 @@ export function mergeConfig(incoming: Partial<PortfolioConfig> | null | undefine
           ? DEFAULT_CONFIG.owner.bioSecondary
           : incOwner.bioSecondary,
     },
-    works: Array.isArray(incoming.works) ? incoming.works : DEFAULT_CONFIG.works,
+    works:
+      Array.isArray(incoming.works) &&
+      !incoming.works.some(
+        (w) =>
+          w.slug === 'queryplan-lab' ||
+          (w.slug === 'ppta-ipb-skills' && w.stack.includes('Agent Skills')),
+      ) &&
+      incoming.works.some((w) => w.slug === 'sic6-innovatrix')
+        ? incoming.works
+        : DEFAULT_CONFIG.works,
     capabilities: Array.isArray(incoming.capabilities)
       ? incoming.capabilities
       : DEFAULT_CONFIG.capabilities,

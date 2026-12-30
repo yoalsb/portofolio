@@ -157,7 +157,7 @@ export function BramGridView({
           </div>
         </motion.button>
 
-        {/* Tile 4: Building (GitHub) — prominent full-width on tablet, 6 cols on desktop */}
+        {/* Tile 4: Building (GitHub), prominent full-width on tablet, 6 cols on desktop */}
         <motion.button
           type="button"
           onClick={() => onOpenPanel({ kind: 'building' })}
