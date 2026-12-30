@@ -1,5 +1,17 @@
-﻿import { useEffect, useRef, type RefObject } from 'react'
+﻿import { memo, useEffect, useRef, type RefObject } from 'react'
 import { hexToRgb, mixRgb, type BeamGeometry } from './colorUtils'
+
+const RAY_DEFS = [
+  { a: -1.35, w: 0.19, op: 0.22, dark: true },
+  { a: -0.98, w: 0.15, op: 0.16, dark: false },
+  { a: -0.68, w: 0.17, op: 0.24, dark: true },
+  { a: -0.34, w: 0.14, op: 0.14, dark: false },
+  { a: -0.08, w: 0.16, op: 0.12, dark: false },
+  { a: 0.18, w: 0.18, op: 0.22, dark: true },
+  { a: 0.54, w: 0.15, op: 0.17, dark: false },
+  { a: 0.88, w: 0.21, op: 0.25, dark: true },
+  { a: 1.24, w: 0.18, op: 0.18, dark: false },
+] as const
 
 // Hand-crafted architectural pen-and-ink Lineart Lighthouse (Mercusuar) drawn inside the golden beam
 function drawLighthouseLineart(
@@ -714,24 +726,28 @@ function cubicBezier(x1: number, y1: number, x2: number, y2: number, x: number):
   return sample((lo + hi) * 0.5, y1, y2)
 }
 
-// Custom 60fps Volumetric Lighthouse Beam Canvas (inspired by Temple.so, in warm golden lighthouse yellow)
-export function LighthouseBeamCanvas({
-  beamWide,
-  status,
-  pointerX,
-  hasMessages,
-  hoverNarrowBeam,
-  accentHex,
-  beamGeomRef,
-}: {
+interface LighthouseBeamCanvasProps {
   beamWide: boolean
   status: 'idle' | 'retrieving' | 'streaming'
-  pointerX: number
+  pointerXRef: RefObject<number>
+  inputFocusedRef: RefObject<boolean>
   hasMessages: boolean
   hoverNarrowBeam: boolean
   accentHex: string
   beamGeomRef: RefObject<BeamGeometry>
-}) {
+}
+
+// Custom 60fps Volumetric Lighthouse Beam Canvas (inspired by Temple.so, in warm golden lighthouse yellow)
+export const LighthouseBeamCanvas = memo(function LighthouseBeamCanvas({
+  beamWide,
+  status,
+  pointerXRef,
+  inputFocusedRef,
+  hasMessages,
+  hoverNarrowBeam,
+  accentHex,
+  beamGeomRef,
+}: LighthouseBeamCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const stateRef = useRef({
     fill: 0, // Phase 1: vertical bar pours top-center -> bottom (0..1)
@@ -748,26 +764,41 @@ export function LighthouseBeamCanvas({
     hoverGlow: 0,
     horizonOffset: 68, // Sleek low horizon (68px) in empty state -> rises smoothly (120px) when composer docks
   })
-  const propsRef = useRef({ beamWide, status, pointerX, hasMessages, hoverNarrowBeam, accentHex })
+  const propsRef = useRef({ beamWide, status, hasMessages, hoverNarrowBeam, accentHex })
 
   useEffect(() => {
-    propsRef.current = { beamWide, status, pointerX, hasMessages, hoverNarrowBeam, accentHex }
-  }, [beamWide, status, pointerX, hasMessages, hoverNarrowBeam, accentHex])
+    propsRef.current = { beamWide, status, hasMessages, hoverNarrowBeam, accentHex }
+  }, [beamWide, status, hasMessages, hoverNarrowBeam, accentHex])
 
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    const ctx = canvas.getContext('2d')
+    const ctx = canvas.getContext('2d', { alpha: false })
     if (!ctx) return
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches
+
+    let W = 0
+    let H = 0
+    let cachedGrad: CanvasGradient | null = null
+    let cachedGradKey = ''
+    let needsDraw = true
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
       const rect = canvas.getBoundingClientRect()
-      canvas.width = Math.floor(rect.width * dpr)
-      canvas.height = Math.floor(rect.height * dpr)
+      W = rect.width
+      H = rect.height
+      if (W === 0 || H === 0) return
+      const isMobile = isCoarsePointer || W < 768
+      const maxDpr = isMobile ? 1.25 : 2
+      const dpr = Math.min(window.devicePixelRatio || 1, maxDpr)
+      canvas.width = Math.floor(W * dpr)
+      canvas.height = Math.floor(H * dpr)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      cachedGrad = null
+      cachedGradKey = ''
+      needsDraw = true
     }
 
     resize()
@@ -792,23 +823,23 @@ export function LighthouseBeamCanvas({
     ]
 
     let rafId = 0
+    let lastDrawTime = 0
+
     const render = (now: number) => {
       rafId = window.requestAnimationFrame(render)
-      const rect = canvas.getBoundingClientRect()
-      const W = rect.width
-      const H = rect.height
       if (W === 0 || H === 0) return
 
       const {
         beamWide: wide,
         status: st,
-        pointerX: px,
         hasMessages: chatting,
         hoverNarrowBeam: hoveringBeam,
         accentHex: accent,
       } = propsRef.current
+      const px = pointerXRef.current ?? 0.5
+      const isMobile = isCoarsePointer || W < 768
+      const typingOnMobile = isMobile && Boolean(inputFocusedRef.current)
       const s = stateRef.current
-      const baseRgb = hexToRgb(accent)
 
       const NARROW_APERTURE = 0.085
       const FILL_DURATION = 560 // Phase 1: top-center pours down into 1 full vertical bar
@@ -837,7 +868,39 @@ export function LighthouseBeamCanvas({
         s.toggleTo = wide ? 1.0 : NARROW_APERTURE
         s.toggleStart = now
         s.toggleDuration = reduced ? 1 : wide ? 660 : 540
+        needsDraw = true
       }
+
+      const toggleActive =
+        s.toggleStart >= 0 && now - s.toggleStart < s.toggleDuration
+      const desiredAim = (px - 0.5) * 0.42
+      const desiredArtAlpha = chatting ? 0.36 : 0.78
+      const desiredHorizon = chatting ? (W < 640 ? 132 : 120) : W < 640 ? 74 : 68
+      const desiredHoverGlow = !wide && hoveringBeam ? 1 : 0
+
+      const isAnimating =
+        !introDone ||
+        toggleActive ||
+        st === 'retrieving' ||
+        Math.abs(desiredHorizon - s.horizonOffset) > 0.4 ||
+        Math.abs(desiredArtAlpha - s.artAlpha) > 0.005 ||
+        Math.abs(desiredHoverGlow - s.hoverGlow) > 0.005 ||
+        Math.abs(desiredAim - s.aim) > 0.004
+
+      // Freeze settled idle redraws while typing on mobile so keystrokes get 100% of the main thread
+      if (typingOnMobile && !isAnimating && !needsDraw) {
+        return
+      }
+
+      // Throttle settled idle cloud drift on mobile to ~24 FPS (full 60 FPS during beam motion/scan)
+      if (isMobile && !isAnimating && !needsDraw && now - lastDrawTime < 42) {
+        return
+      }
+
+      lastDrawTime = now
+      needsDraw = false
+
+      const baseRgb = hexToRgb(accent)
 
       let ignitionFlash = 0
 
@@ -873,16 +936,9 @@ export function LighthouseBeamCanvas({
         s.aperture = wide ? 1.0 : NARROW_APERTURE
       }
 
-      const desiredAim = (px - 0.5) * 0.42
       s.aim += (desiredAim - s.aim) * 0.06
-
-      const desiredArtAlpha = chatting ? 0.36 : 0.78
       s.artAlpha += (desiredArtAlpha - s.artAlpha) * 0.08
-
-      const desiredHorizon = chatting ? (W < 640 ? 132 : 120) : W < 640 ? 74 : 68
       s.horizonOffset += (desiredHorizon - s.horizonOffset) * (reduced ? 1 : 0.12)
-
-      const desiredHoverGlow = !wide && hoveringBeam ? 1 : 0
       s.hoverGlow += (desiredHoverGlow - s.hoverGlow) * 0.14
 
       if (st === 'retrieving' && !reduced) {
@@ -925,30 +981,23 @@ export function LighthouseBeamCanvas({
       ctx.closePath()
       ctx.clip()
 
-      // 3. Rich Lighthouse Sky Fill derived from live accent color
-      const skyGrad = ctx.createRadialGradient(ox, oy, 16, ox, oy - H * 0.35, maxLen * 0.82)
-      skyGrad.addColorStop(0, mixRgb(baseRgb, [255, 255, 245], 0.65))
-      skyGrad.addColorStop(0.18, accent)
-      skyGrad.addColorStop(0.65, mixRgb(baseRgb, [0, 0, 0], 0.12))
-      skyGrad.addColorStop(1, mixRgb(baseRgb, [0, 0, 0], 0.34))
-      ctx.fillStyle = skyGrad
+      // 3. Rich Lighthouse Sky Fill derived from live accent color (cached per geometry + accent)
+      const gradKey = `${Math.round(W)}:${Math.round(H)}:${Math.round(oy)}:${accent}`
+      if (!cachedGrad || cachedGradKey !== gradKey) {
+        const skyGrad = ctx.createRadialGradient(ox, oy, 16, ox, oy - H * 0.35, maxLen * 0.82)
+        skyGrad.addColorStop(0, mixRgb(baseRgb, [255, 255, 245], 0.65))
+        skyGrad.addColorStop(0.18, accent)
+        skyGrad.addColorStop(0.65, mixRgb(baseRgb, [0, 0, 0], 0.12))
+        skyGrad.addColorStop(1, mixRgb(baseRgb, [0, 0, 0], 0.34))
+        cachedGrad = skyGrad
+        cachedGradKey = gradKey
+      }
+      ctx.fillStyle = cachedGrad
       ctx.fillRect(0, 0, W, H)
 
       // 4. Crisp Temple-style Volumetric Radial Ray Wedges fanning cleanly to the top of the sky
-      const rayDefs = [
-        { a: -1.35, w: 0.19, op: 0.22, dark: true },
-        { a: -0.98, w: 0.15, op: 0.16, dark: false },
-        { a: -0.68, w: 0.17, op: 0.24, dark: true },
-        { a: -0.34, w: 0.14, op: 0.14, dark: false },
-        { a: -0.08, w: 0.16, op: 0.12, dark: false },
-        { a: 0.18, w: 0.18, op: 0.22, dark: true },
-        { a: 0.54, w: 0.15, op: 0.17, dark: false },
-        { a: 0.88, w: 0.21, op: 0.25, dark: true },
-        { a: 1.24, w: 0.18, op: 0.18, dark: false },
-      ]
-
-      for (let i = 0; i < rayDefs.length; i++) {
-        const r = rayDefs[i]
+      for (let i = 0; i < RAY_DEFS.length; i++) {
+        const r = RAY_DEFS[i]
         const drift = Math.sin(now * 0.00045 + i * 1.3) * 0.028 + s.aim * 0.22
         const a0 = -Math.PI / 2 + r.a * Math.max(0.2, s.aperture) + drift
         const a1 = a0 + r.w * Math.max(0.32, s.aperture)
@@ -1050,7 +1099,7 @@ export function LighthouseBeamCanvas({
       window.cancelAnimationFrame(rafId)
       window.removeEventListener('resize', resize)
     }
-  }, [beamGeomRef])
+  }, [beamGeomRef, pointerXRef, inputFocusedRef])
 
   return (
     <canvas
@@ -1059,5 +1108,5 @@ export function LighthouseBeamCanvas({
       className="pointer-events-none absolute inset-0 h-full w-full"
     />
   )
-}
+})
 

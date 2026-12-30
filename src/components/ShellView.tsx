@@ -1,5 +1,5 @@
 ﻿import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { usePortfolio } from '../hooks/usePortfolio'
 import {
   queryAlifRag,
@@ -12,6 +12,148 @@ import {
 import type { ActivePanel } from './BramGridView'
 import { hexToRgb, mixRgb, type BeamGeometry } from './lighthouse/colorUtils'
 import { LighthouseBeamCanvas } from './lighthouse/LighthouseBeamCanvas'
+
+interface LighthouseComposerProps {
+  centered: boolean
+  placeholder: string
+  disabled: boolean
+  tone: ChatTone
+  accent: string
+  inputRef: RefObject<HTMLInputElement | null>
+  onToneChange: (next: ChatTone) => void
+  onSend: (text: string) => void
+  onFocusChange: (focused: boolean) => void
+}
+
+const LighthouseComposer = memo(function LighthouseComposer({
+  centered,
+  placeholder,
+  disabled,
+  tone,
+  accent,
+  inputRef,
+  onToneChange,
+  onSend,
+  onFocusChange,
+}: LighthouseComposerProps) {
+  const [input, setInput] = useState('')
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const clean = input.trim()
+    if (!clean || disabled) return
+    setInput('')
+    onSend(clean)
+  }
+
+  return (
+    <motion.form
+      layoutId="lighthouse-composer"
+      transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+      onSubmit={handleSubmit}
+      className={
+        centered
+          ? 'flex w-full items-center gap-2.5 rounded-2xl border border-[#0B0B0B]/20 bg-[#0E0E0D]/95 px-3.5 py-2.5 shadow-[0_20px_50px_rgba(24,16,0,0.28)] transition-colors focus-within:border-[#0B0B0B]/50 sm:gap-3 sm:px-4 sm:py-3'
+          : 'flex w-full max-w-2xl items-center gap-2.5 rounded-2xl border border-white/14 bg-[#141413] px-3.5 py-2 transition-colors focus-within:border-[#F7C927]/55 sm:gap-3 sm:px-4 sm:py-2.5'
+      }
+    >
+      <input
+        ref={inputRef}
+        type="text"
+        value={input}
+        onChange={(e) => setInput(e.target.value)}
+        onFocus={() => onFocusChange(true)}
+        onBlur={() => onFocusChange(false)}
+        placeholder={placeholder}
+        aria-label="Ask a question"
+        disabled={disabled}
+        className="min-w-0 flex-1 bg-transparent text-[16px] text-[#F2F2F0] placeholder:text-[#6B6B65] outline-none focus:outline-none focus-visible:outline-none disabled:opacity-50 sm:text-[14.5px]"
+      />
+
+      {/* Compact icon-only 2-tone toggle: Soccer Ball (Casual) | Briefcase (Professional) */}
+      <div
+        className="flex shrink-0 items-center gap-1 border-l border-white/10 pl-2"
+        role="group"
+        aria-label="Chat tone"
+      >
+        <button
+          type="button"
+          onClick={() => onToneChange('casual')}
+          title="Casual"
+          aria-label="Casual tone"
+          aria-pressed={tone === 'casual'}
+          className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-white/6 sm:h-8 sm:w-8"
+          style={{ color: tone === 'casual' ? accent : '#6F6F69' }}
+        >
+          {/* Soccer Ball (Sepak Bola) Lineart SVG */}
+          <svg
+            viewBox="0 0 24 24"
+            className="h-[18px] w-[18px]"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9.2" />
+            <polygon points="12,8 15.6,10.6 14.2,14.8 9.8,14.8 8.4,10.6" />
+            <path d="M12 8V2.8M15.6 10.6L20.5 9M14.2 14.8L17.2 19.2M9.8 14.8L6.8 19.2M8.4 10.6L3.5 9" />
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onToneChange('professional')}
+          title="Professional"
+          aria-label="Professional tone"
+          aria-pressed={tone === 'professional'}
+          className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-white/6 sm:h-8 sm:w-8"
+          style={{ color: tone === 'professional' ? accent : '#6F6F69' }}
+        >
+          {/* Briefcase (Koper) Lineart SVG */}
+          <svg
+            viewBox="0 0 24 24"
+            className="h-[18px] w-[18px]"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="3" y="7.5" width="18" height="12.5" rx="2.2" />
+            <path d="M8.5 7.5V5.5C8.5 4.4 9.4 3.5 10.5 3.5H13.5C14.6 3.5 15.5 4.4 15.5 5.5V7.5" />
+            <path d="M3 12.8H21" />
+            <path d="M10.5 12.8V14.5H13.5V12.8" />
+          </svg>
+        </button>
+      </div>
+
+      <motion.button
+        type="submit"
+        disabled={!input.trim() || disabled}
+        whileHover={{ scale: 1.07 }}
+        whileTap={{ scale: 0.9 }}
+        aria-label="Send message"
+        style={{ backgroundColor: accent }}
+        className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#0B0B0B] transition-opacity disabled:cursor-not-allowed disabled:opacity-25 sm:h-8 sm:w-8"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          className="h-4 w-4 fill-none"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <line x1="12" y1="19" x2="12" y2="5" />
+          <polyline points="6 11 12 5 18 11" />
+        </svg>
+      </motion.button>
+    </motion.form>
+  )
+})
 
 interface ShellViewProps {
   totalContribs: number | null
@@ -37,16 +179,16 @@ export function ShellView({ onClose, onOpenPanel }: ShellViewProps) {
   const inputRef = useRef<HTMLInputElement | null>(null)
   const bottomRef = useRef<HTMLDivElement | null>(null)
   const streamTimerRef = useRef<number | null>(null)
+  const pointerXRef = useRef<number>(0.5)
+  const inputFocusedRef = useRef<boolean>(false)
 
   const [messages, setMessages] = useState<ChatMessage[]>([])
-  const [input, setInput] = useState('')
   const [tone, setTone] = useState<ChatTone>('casual')
   const [status, setStatus] = useState<'idle' | 'retrieving' | 'streaming'>('idle')
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [beamWide, setBeamWide] = useState(true)
   const [hasToggledBeam, setHasToggledBeam] = useState(false)
   const [hoverNarrowBeam, setHoverNarrowBeam] = useState(false)
-  const [pointerX, setPointerX] = useState(0.5)
 
   const hasMessages = messages.length > 0
 
@@ -70,15 +212,55 @@ export function ShellView({ onClose, onOpenPanel }: ShellViewProps) {
   }
 
   const toggleBeam = () => {
+    const closing = beamWide
     setHasToggledBeam(true)
     setHoverNarrowBeam(false)
     setBeamWide((prev) => !prev)
+
+    // iOS 13+ requires DeviceOrientation permission inside a user gesture (only when entering narrow mode)
+    if (closing && typeof window !== 'undefined' && 'DeviceOrientationEvent' in window) {
+      const doe = window.DeviceOrientationEvent as typeof DeviceOrientationEvent & {
+        requestPermission?: () => Promise<'granted' | 'denied'>
+      }
+      if (typeof doe.requestPermission === 'function') {
+        void doe.requestPermission().catch(() => {
+          // Ignore permission denial gracefully
+        })
+      }
+    }
   }
 
+  // Lightweight gyroscope beam aiming — strictly active ONLY when Lighthouse is closed (narrow searchlight mode)
   useEffect(() => {
-    const t = window.setTimeout(() => inputRef.current?.focus(), 820)
+    if (beamWide) {
+      // Detach immediately when opened wide and gently re-center beam
+      pointerXRef.current = 0.5
+      return
+    }
+    if (typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return
+
+    let lastSample = 0
+    const onOrientation = (e: DeviceOrientationEvent) => {
+      if (typeof e.gamma !== 'number') return
+      const now = performance.now()
+      if (now - lastSample < 32) return // ~30Hz sample cap to keep mobile CPU/battery light
+      lastSample = now
+      // Map phone left/right tilt (-35deg..+35deg) to normalized beam aim (0.04..0.96)
+      const clamped = Math.max(-35, Math.min(35, e.gamma))
+      pointerXRef.current = 0.5 + (clamped / 35) * 0.46
+    }
+
+    window.addEventListener('deviceorientation', onOrientation, { passive: true })
     return () => {
-      window.clearTimeout(t)
+      window.removeEventListener('deviceorientation', onOrientation)
+    }
+  }, [beamWide])
+
+  useEffect(() => {
+    const isDesktopPointer = window.matchMedia('(pointer: fine)').matches
+    const t = isDesktopPointer ? window.setTimeout(() => inputRef.current?.focus(), 820) : null
+    return () => {
+      if (t !== null) window.clearTimeout(t)
       if (streamTimerRef.current !== null) {
         window.clearInterval(streamTimerRef.current)
       }
@@ -124,37 +306,43 @@ export function ShellView({ onClose, onOpenPanel }: ShellViewProps) {
     }, 18)
   }
 
-  const sendQuestion = async (raw: string) => {
-    const text = raw.trim()
-    if (!text || status !== 'idle') return
+  const sendQuestion = useCallback(
+    async (raw: string) => {
+      const text = raw.trim()
+      if (!text || status !== 'idle') return
 
-    if (!beamWide) setBeamWide(true)
-    setErrorMsg(null)
-    setInput('')
+      if (!beamWide) setBeamWide(true)
+      setErrorMsg(null)
 
-    const userMsg: ChatMessage = {
-      id: `u-${Date.now()}`,
-      role: 'user',
-      content: text,
-    }
-    const nextHistory = [...messages, userMsg]
-    setMessages(nextHistory)
-    setStatus('retrieving')
+      const userMsg: ChatMessage = {
+        id: `u-${Date.now()}`,
+        role: 'user',
+        content: text,
+      }
+      const nextHistory = [...messages, userMsg]
+      setMessages(nextHistory)
+      setStatus('retrieving')
 
-    try {
-      const result = await queryAlifRag(text, nextHistory, tone, config, secrets)
-      streamAnswer(
-        result.answer,
-        result.sources,
-        result.mode,
-        result.metrics,
-        result.keySlot?.model,
-      )
-    } catch (err) {
-      setStatus('idle')
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to reach RAG endpoint.')
-    }
-  }
+      try {
+        const result = await queryAlifRag(text, nextHistory, tone, config, secrets)
+        streamAnswer(
+          result.answer,
+          result.sources,
+          result.mode,
+          result.metrics,
+          result.keySlot?.model,
+        )
+      } catch (err) {
+        setStatus('idle')
+        setErrorMsg(err instanceof Error ? err.message : 'Failed to reach RAG endpoint.')
+      }
+    },
+    [status, beamWide, messages, tone, config, secrets],
+  )
+
+  const handleFocusChange = useCallback((focused: boolean) => {
+    inputFocusedRef.current = focused
+  }, [])
 
   const handleReset = () => {
     if (streamTimerRef.current !== null) {
@@ -164,126 +352,19 @@ export function ShellView({ onClose, onOpenPanel }: ShellViewProps) {
     setMessages([])
     setStatus('idle')
     setErrorMsg(null)
-    window.setTimeout(() => inputRef.current?.focus(), 60)
+    if (window.matchMedia('(pointer: fine)').matches) {
+      window.setTimeout(() => inputRef.current?.focus(), 60)
+    }
   }
-
-  // Reusable clean Ask Bar (glides seamlessly via layoutId from center -> docked bottom on first message!)
-  const renderAskBar = (centered: boolean) => (
-    <motion.form
-      layoutId="lighthouse-composer"
-      transition={{ type: 'spring', stiffness: 360, damping: 32 }}
-      onSubmit={(e) => {
-        e.preventDefault()
-        sendQuestion(input)
-      }}
-      className={
-        centered
-          ? 'flex w-full items-center gap-2.5 rounded-2xl border border-[#0B0B0B]/20 bg-[#0E0E0D]/95 px-3.5 py-2.5 shadow-[0_20px_50px_rgba(24,16,0,0.28)] transition-colors focus-within:border-[#0B0B0B]/50 sm:gap-3 sm:px-4 sm:py-3'
-          : 'flex w-full max-w-2xl items-center gap-2.5 rounded-2xl border border-white/14 bg-[#141413] px-3.5 py-2 transition-colors focus-within:border-[#F7C927]/55 sm:gap-3 sm:px-4 sm:py-2.5'
-      }
-    >
-      <input
-        ref={inputRef}
-        type="text"
-        value={input}
-        onChange={(e) => setInput(e.target.value)}
-        placeholder={config.rag.placeholder || 'Ask about Alif, projects, or stack...'}
-        aria-label="Ask a question"
-        disabled={status !== 'idle'}
-        className="min-w-0 flex-1 bg-transparent text-[16px] text-[#F2F2F0] placeholder:text-[#6B6B65] outline-none focus:outline-none focus-visible:outline-none disabled:opacity-50 sm:text-[14.5px]"
-      />
-
-      {/* Compact icon-only 2-tone toggle: Soccer Ball (Casual) | Briefcase (Professional) */}
-      <div
-        className="flex shrink-0 items-center gap-1 border-l border-white/10 pl-2"
-        role="group"
-        aria-label="Chat tone"
-      >
-        <button
-          type="button"
-          onClick={() => setTone('casual')}
-          title="Casual"
-          aria-label="Casual tone"
-          aria-pressed={tone === 'casual'}
-          className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-white/6 sm:h-8 sm:w-8"
-          style={{ color: tone === 'casual' ? accent : '#6F6F69' }}
-        >
-          {/* Soccer Ball (Sepak Bola) Lineart SVG */}
-          <svg
-            viewBox="0 0 24 24"
-            className="h-[18px] w-[18px]"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <circle cx="12" cy="12" r="9.2" />
-            <polygon points="12,8 15.6,10.6 14.2,14.8 9.8,14.8 8.4,10.6" />
-            <path d="M12 8V2.8M15.6 10.6L20.5 9M14.2 14.8L17.2 19.2M9.8 14.8L6.8 19.2M8.4 10.6L3.5 9" />
-          </svg>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setTone('professional')}
-          title="Professional"
-          aria-label="Professional tone"
-          aria-pressed={tone === 'professional'}
-          className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-white/6 sm:h-8 sm:w-8"
-          style={{ color: tone === 'professional' ? accent : '#6F6F69' }}
-        >
-          {/* Briefcase (Koper) Lineart SVG */}
-          <svg
-            viewBox="0 0 24 24"
-            className="h-[18px] w-[18px]"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <rect x="3" y="7.5" width="18" height="12.5" rx="2.2" />
-            <path d="M8.5 7.5V5.5C8.5 4.4 9.4 3.5 10.5 3.5H13.5C14.6 3.5 15.5 4.4 15.5 5.5V7.5" />
-            <path d="M3 12.8H21" />
-            <path d="M10.5 12.8V14.5H13.5V12.8" />
-          </svg>
-        </button>
-      </div>
-
-      <motion.button
-        type="submit"
-        disabled={!input.trim() || status !== 'idle'}
-        whileHover={{ scale: 1.07 }}
-        whileTap={{ scale: 0.9 }}
-        aria-label="Send message"
-        style={{ backgroundColor: accent }}
-        className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#0B0B0B] transition-opacity disabled:cursor-not-allowed disabled:opacity-25 sm:h-8 sm:w-8"
-      >
-        <svg
-          viewBox="0 0 24 24"
-          className="h-4 w-4 fill-none"
-          stroke="currentColor"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <line x1="12" y1="19" x2="12" y2="5" />
-          <polyline points="6 11 12 5 18 11" />
-        </svg>
-      </motion.button>
-    </motion.form>
-  )
 
   return (
     <motion.div
       ref={containerRef}
       key="lighthouse-rag"
       onPointerMove={(e) => {
+        if (e.pointerType === 'touch') return
         const rect = e.currentTarget.getBoundingClientRect()
-        setPointerX((e.clientX - rect.left) / rect.width)
+        pointerXRef.current = (e.clientX - rect.left) / rect.width
         if (!beamWide) {
           const hit = isInsideIlluminatedBeam(e.clientX, e.clientY)
           setHoverNarrowBeam((prev) => (prev === hit ? prev : hit))
@@ -299,7 +380,8 @@ export function ShellView({ onClose, onOpenPanel }: ShellViewProps) {
       <LighthouseBeamCanvas
         beamWide={beamWide}
         status={status}
-        pointerX={pointerX}
+        pointerXRef={pointerXRef}
+        inputFocusedRef={inputFocusedRef}
         hasMessages={hasMessages}
         hoverNarrowBeam={hoverNarrowBeam}
         accentHex={accent}
@@ -369,7 +451,17 @@ export function ShellView({ onClose, onOpenPanel }: ShellViewProps) {
                     </h1>
                   </div>
 
-                  {renderAskBar(true)}
+                  <LighthouseComposer
+                    centered
+                    placeholder={config.rag.placeholder || 'Ask about Alif, projects, or stack...'}
+                    disabled={status !== 'idle'}
+                    tone={tone}
+                    accent={accent}
+                    inputRef={inputRef}
+                    onToneChange={setTone}
+                    onSend={sendQuestion}
+                    onFocusChange={handleFocusChange}
+                  />
 
                   {/* Minimal plain editorial prompt suggestions with comfortable mobile touch padding */}
                   {config.rag.starterPrompts.length > 0 && (
@@ -549,7 +641,19 @@ export function ShellView({ onClose, onOpenPanel }: ShellViewProps) {
         </motion.button>
 
         {/* Docked Ask Bar appears here once conversation starts */}
-        {hasMessages && renderAskBar(false)}
+        {hasMessages && (
+          <LighthouseComposer
+            centered={false}
+            placeholder={config.rag.placeholder || 'Ask about Alif, projects, or stack...'}
+            disabled={status !== 'idle'}
+            tone={tone}
+            accent={accent}
+            inputRef={inputRef}
+            onToneChange={setTone}
+            onSend={sendQuestion}
+            onFocusChange={handleFocusChange}
+          />
+        )}
       </div>
     </motion.div>
   )
