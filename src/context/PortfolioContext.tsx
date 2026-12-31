@@ -40,6 +40,32 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  // Always hydrate Live Island default playlist from Cloudflare KV (skip inside /admin editor)
+  useEffect(() => {
+    const isAdmin =
+      window.location.pathname.replace(/\/+$/, '') === '/admin' ||
+      window.location.hash === '#/admin'
+    if (isAdmin) return
+
+    let alive = true
+    fetch('/api/playlist')
+      .then((res) =>
+        res.ok && (res.headers.get('content-type') ?? '').includes('json') ? res.json() : null,
+      )
+      .then((data: { playlist?: PortfolioConfig['islandPlaylist'] | null } | null) => {
+        if (alive && data && Array.isArray(data.playlist) && data.playlist.length > 0) {
+          setConfig((prev) => ({ ...prev, islandPlaylist: data.playlist! }))
+        }
+      })
+      .catch(() => {
+        // Optional cloud KV; falls back cleanly to portfolio-config.json / defaults
+      })
+
+    return () => {
+      alive = false
+    }
+  }, [])
+
   const persistConfig = useCallback((next: PortfolioConfig) => {
     try {
       window.localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(next))

@@ -12,7 +12,7 @@ interface PlaylistTabProps {
 }
 
 export function PlaylistTab({ onFlash }: PlaylistTabProps) {
-  const { config, updateConfig } = usePortfolio()
+  const { config, secrets, updateConfig } = usePortfolio()
   const playlist = config.islandPlaylist
 
   const [query, setQuery] = useState('')
@@ -21,7 +21,61 @@ export function PlaylistTab({ onFlash }: PlaylistTabProps) {
   const [results, setResults] = useState<PlaylistTrack[]>([])
   const [searching, setSearching] = useState(false)
   const [searchError, setSearchError] = useState<string | null>(null)
+  const [syncingCloud, setSyncingCloud] = useState(false)
+  const [cloudReady, setCloudReady] = useState<boolean | null>(null)
   const searchAbortRef = useRef<AbortController | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    fetch('/api/playlist')
+      .then((res) => (res.ok && (res.headers.get('content-type') ?? '').includes('json') ? res.json() : null))
+      .then((data: { kvReady?: boolean } | null) => {
+        if (alive && data && typeof data.kvReady === 'boolean') {
+          setCloudReady(data.kvReady)
+        }
+      })
+      .catch(() => {
+        if (alive) setCloudReady(false)
+      })
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  const syncToCloud = async () => {
+    setSyncingCloud(true)
+    try {
+      const pin =
+        window.sessionStorage.getItem('alif_admin_pin_session') ||
+        secrets.adminPin.trim() ||
+        (import.meta.env.VITE_ADMIN_PASSCODE as string | undefined)?.trim() ||
+        'alif2026'
+
+      const res = await fetch('/api/playlist', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Admin-Passcode': pin,
+        },
+        body: JSON.stringify({ playlist }),
+      })
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean
+        message?: string
+        error?: string
+      } | null
+      if (!res.ok || !data?.ok) {
+        onFlash(false, data?.error || 'Cloud sync requires deployed Cloudflare Pages + PORTFOLIO_KV.')
+      } else {
+        setCloudReady(true)
+        onFlash(true, data.message || 'Playlist synced live for all visitors!')
+      }
+    } catch {
+      onFlash(false, 'Cloud sync unavailable here. Use "Save to Project" in local dev.')
+    } finally {
+      setSyncingCloud(false)
+    }
+  }
 
   const runSearch = useCallback(async (raw: string) => {
     const trimmed = raw.trim()
@@ -157,14 +211,38 @@ export function PlaylistTab({ onFlash }: PlaylistTabProps) {
       {/* Add Track via Search or YouTube URL */}
       <section className="rounded-[12px] bg-[#141413] p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-medium tracking-[-0.02em]">Add Track</h2>
-          <button
-            type="button"
-            onClick={resetDefaults}
-            className="font-mono-clean min-h-[34px] cursor-pointer rounded-[7px] border border-white/10 bg-[#0B0B0B] px-3 text-[11px] text-[#8C8C88] transition-colors hover:border-white/25 hover:text-[#F2F2F0]"
-          >
-            Reset Defaults
-          </button>
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-lg font-medium tracking-[-0.02em]">Add Track</h2>
+            {cloudReady !== null && (
+              <span
+                className={`font-mono-clean rounded-full px-2 py-0.5 text-[10px] ${
+                  cloudReady
+                    ? 'bg-[#1DB954]/15 text-[#4ADE80]'
+                    : 'bg-white/[0.06] text-[#8C8C88]'
+                }`}
+              >
+                {cloudReady ? 'Cloud KV ready' : 'Local only'}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={syncingCloud}
+              onClick={() => void syncToCloud()}
+              style={{ backgroundColor: config.appearance.accentHex }}
+              className="font-mono-clean min-h-[34px] cursor-pointer rounded-[7px] px-3 text-[11px] font-semibold text-[#0B0B0B] transition-opacity hover:opacity-90 disabled:opacity-50"
+            >
+              {syncingCloud ? 'Syncing...' : 'Sync Live (All Users)'}
+            </button>
+            <button
+              type="button"
+              onClick={resetDefaults}
+              className="font-mono-clean min-h-[34px] cursor-pointer rounded-[7px] border border-white/10 bg-[#0B0B0B] px-3 text-[11px] text-[#8C8C88] transition-colors hover:border-white/25 hover:text-[#F2F2F0]"
+            >
+              Reset Defaults
+            </button>
+          </div>
         </div>
 
         <form
