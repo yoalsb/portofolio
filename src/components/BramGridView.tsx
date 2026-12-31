@@ -1,6 +1,10 @@
 import { motion } from 'motion/react'
 import { usePortfolio } from '../hooks/usePortfolio'
-import type { ContributionDay } from '../hooks/useGithubContributions'
+import {
+  buildCalendarWeeks,
+  CONTRIB_LEVELS,
+  type ContributionDay,
+} from '../hooks/useGithubContributions'
 
 export type ActivePanel =
   | null
@@ -18,14 +22,6 @@ interface BramGridViewProps {
   onOpenShell: () => void
 }
 
-const MINI_LEVELS: Record<0 | 1 | 2 | 3 | 4, string> = {
-  0: 'rgba(255,255,255,0.04)',
-  1: 'rgba(255,255,255,0.16)',
-  2: 'rgba(255,255,255,0.34)',
-  3: 'rgba(255,255,255,0.62)',
-  4: '#F2F2F0',
-}
-
 export function BramGridView({
   days,
   totalContribs,
@@ -36,7 +32,7 @@ export function BramGridView({
   const { config } = usePortfolio()
   const { owner, works, appearance } = config
   const { tileLabels } = appearance
-  const previewDays = days.slice(-154)
+  const previewWeeks = buildCalendarWeeks(days, 22)
 
   return (
     <section
@@ -196,18 +192,26 @@ export function BramGridView({
             </span>
           </div>
 
-          {previewDays.length > 0 && (
+          {previewWeeks.length > 0 && (
             <div
               className="my-3.5 grid w-full gap-[3px] opacity-85 transition-opacity duration-400 sm:my-auto sm:gap-1 hover-desktop:opacity-0 hover-desktop:group-hover:opacity-95"
-              style={{ gridTemplateColumns: 'repeat(22, minmax(0, 1fr))' }}
+              style={{ gridTemplateColumns: `repeat(${previewWeeks.length}, minmax(0, 1fr))` }}
               aria-hidden="true"
             >
-              {previewDays.map((d) => (
-                <span
-                  key={d.date}
-                  className="aspect-square rounded-[2px]"
-                  style={{ backgroundColor: MINI_LEVELS[d.level] }}
-                />
+              {previewWeeks.map((week, wIdx) => (
+                <div key={wIdx} className="grid grid-rows-7 gap-[3px] sm:gap-1">
+                  {week.map((d, dIdx) =>
+                    d ? (
+                      <span
+                        key={d.date}
+                        className="aspect-square rounded-[2px]"
+                        style={{ backgroundColor: CONTRIB_LEVELS[d.level] }}
+                      />
+                    ) : (
+                      <span key={`e-${dIdx}`} className="aspect-square" />
+                    ),
+                  )}
+                </div>
               ))}
             </div>
           )}

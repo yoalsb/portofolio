@@ -1,8 +1,13 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { usePortfolio } from '../hooks/usePortfolio'
-import type { ContributionDay } from '../hooks/useGithubContributions'
+import {
+  buildCalendarWeeks,
+  CONTRIB_LEVELS,
+  type ContributionDay,
+} from '../hooks/useGithubContributions'
 import type { ActivePanel } from './BramGridView'
+import { ContributionActivity } from './ContributionActivity'
 import { TechLogoStrip, TechRow } from './TechIcon'
 import { WorkBentoPreview } from './WorkBentoPreview'
 
@@ -18,14 +23,6 @@ interface DetailOverlayProps {
   onOpenShell: () => void
 }
 
-const DARK_LEVELS: Record<0 | 1 | 2 | 3 | 4, string> = {
-  0: '#1D1D1D',
-  1: '#3A3A3A',
-  2: '#666664',
-  3: '#A8A8A4',
-  4: '#F2F2F0',
-}
-
 function formatShortDate(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number)
   if (!y || !m || !d) return iso
@@ -34,6 +31,101 @@ function formatShortDate(iso: string): string {
     day: 'numeric',
     timeZone: 'UTC',
   }).format(new Date(Date.UTC(y, m - 1, d)))
+}
+
+const DEMO_EVENTS = [
+  { clock: "68'", kind: 'goal' as const, label: 'M. Ferdinan', team: 'IDN' },
+  { clock: "61'", kind: 'yellow' as const, label: 'Yellow card', team: 'THA' },
+  { clock: "54'", kind: 'penalty' as const, label: 'R. Ridho (P)', team: 'IDN' },
+  { clock: "47'", kind: 'red' as const, label: 'Red card', team: 'THA' },
+]
+
+function LiveIslandDemoPreview() {
+  const [idx, setIdx] = useState(0)
+
+  useEffect(() => {
+    const id = window.setInterval(() => setIdx((i) => (i + 1) % DEMO_EVENTS.length), 2800)
+    return () => window.clearInterval(id)
+  }, [])
+
+  const ev = DEMO_EVENTS[idx]
+  return (
+    <div className="flex h-36 flex-col items-center justify-center gap-2 overflow-hidden rounded-[10px] bg-[#0D0D0C] px-3">
+      <div className="w-full max-w-[264px] overflow-hidden rounded-[18px] border border-white/10 bg-[#070707] shadow-[0_10px_28px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.08)] transition-transform duration-300 group-hover:scale-[1.03]">
+        <div className="flex h-11 items-center justify-between gap-2 px-3">
+          <div className="flex items-center gap-1.5">
+            <img
+              src="https://a.espncdn.com/i/teamlogos/countries/500/idn.png"
+              alt="Indonesia"
+              width={20}
+              height={20}
+              loading="lazy"
+              className="h-5 w-5 shrink-0 object-contain"
+            />
+            <span className="text-[12px] font-semibold tracking-tight text-[#F2F2F0]">IDN</span>
+          </div>
+          <div className="flex flex-col items-center leading-none">
+            <span className="flex items-center gap-1 text-[14.5px] font-semibold tabular-nums tracking-[-0.03em] text-[#F2F2F0]">
+              <span>4</span>
+              <span className="text-[#5A5A56]">–</span>
+              <span>2</span>
+            </span>
+            <span className="font-mono-clean mt-0.5 text-[9px] text-[#4ADE80]">
+              LIVE · 68&apos;
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="text-[12px] font-semibold tracking-tight text-[#F2F2F0]">THA</span>
+            <img
+              src="https://a.espncdn.com/i/teamlogos/countries/500/tha.png"
+              alt="Thailand"
+              width={20}
+              height={20}
+              loading="lazy"
+              className="h-5 w-5 shrink-0 object-contain"
+            />
+          </div>
+        </div>
+        <div
+          onClick={(e) => {
+            e.stopPropagation()
+            setIdx((i) => (i + 1) % DEMO_EVENTS.length)
+          }}
+          className="flex items-center justify-between gap-2 border-t border-white/[0.06] bg-white/[0.03] px-3 py-1.5"
+        >
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={`${ev.clock}-${ev.kind}`}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.16 }}
+              className="flex min-w-0 flex-1 items-center gap-1.5 text-[10.5px] text-[#D6D6D2]"
+            >
+              <span className="font-mono-clean shrink-0 text-[9.5px] tabular-nums text-[#787872]">
+                {ev.clock}
+              </span>
+              {ev.kind === 'yellow' ? (
+                <span className="inline-block h-[9px] w-[6px] shrink-0 rounded-[1.5px] bg-[#FACC15]" />
+              ) : ev.kind === 'red' ? (
+                <span className="inline-block h-[9px] w-[6px] shrink-0 rounded-[1.5px] bg-[#EF4444]" />
+              ) : (
+                <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-[#4ADE80]" />
+              )}
+              <span className="truncate">{ev.label}</span>
+              <span className="font-mono-clean ml-auto shrink-0 text-[9px] text-[#6E6E68]">
+                {ev.team}
+              </span>
+            </motion.div>
+          </AnimatePresence>
+          <span className="font-mono-clean shrink-0 text-[9px] text-[#5A5A56]">
+            {idx + 1}/{DEMO_EVENTS.length}
+          </span>
+        </div>
+      </div>
+      <div className="h-[2.5px] w-14 rounded-full bg-white/20" />
+    </div>
+  )
 }
 
 export function DetailOverlay({
@@ -71,25 +163,7 @@ export function DetailOverlay({
     return () => window.removeEventListener('resize', syncWeeks)
   }, [])
 
-  const weeks = useMemo(() => {
-    if (days.length === 0) return []
-    const cols: Array<Array<ContributionDay | null>> = []
-    let col: Array<ContributionDay | null> = []
-    const startDow = new Date(`${days[0].date}T00:00:00Z`).getUTCDay()
-    for (let i = 0; i < startDow; i++) col.push(null)
-    for (const day of days) {
-      col.push(day)
-      if (col.length === 7) {
-        cols.push(col)
-        col = []
-      }
-    }
-    if (col.length > 0) {
-      while (col.length < 7) col.push(null)
-      cols.push(col)
-    }
-    return cols.slice(-weekCount)
-  }, [days, weekCount])
+  const weeks = useMemo(() => buildCalendarWeeks(days, weekCount), [days, weekCount])
 
   if (!panel) return null
 
@@ -297,7 +371,7 @@ ${capabilities.map((c) => `- ${c.area}: ${c.items.join(', ')}`).join('\n')}
                               aria-label={`${formatShortDate(day.date)}: ${day.count} contributions`}
                               className="block h-full w-full cursor-pointer rounded-[2.5px] transition-transform duration-150 hover:scale-120 sm:rounded-[3px]"
                               style={{
-                                backgroundColor: DARK_LEVELS[day.level],
+                                backgroundColor: CONTRIB_LEVELS[day.level],
                                 boxShadow: isHov ? '0 0 0 1.5px #0B0B0B, 0 0 0 3px #F2F2F0' : 'none',
                               }}
                             />
@@ -348,6 +422,8 @@ ${capabilities.map((c) => `- ${c.area}: ${c.items.join(', ')}`).join('\n')}
                 )}
               </div>
             </div>
+
+            <ContributionActivity githubHandle={owner.githubHandle} days={days} />
           </div>
         )}
 
@@ -763,52 +839,19 @@ ${capabilities.map((c) => `- ${c.area}: ${c.items.join(', ')}`).join('\n')}
               </button>
 
               {/* Lab 3: Live Island Notch */}
-              <button
-                type="button"
+              <div
+                role="button"
+                tabIndex={0}
                 onClick={onClose}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    onClose()
+                  }
+                }}
                 className="group flex cursor-pointer flex-col justify-between rounded-[14px] bg-[#141413] p-4 text-left transition-colors hover:bg-[#191918] active:scale-[0.99]"
               >
-                <div className="flex h-36 flex-col items-center justify-center gap-3 overflow-hidden rounded-[10px] bg-[#0D0D0C]">
-                  <div className="flex h-12 w-60 items-center justify-between gap-2 rounded-full border border-white/10 bg-[#070707] px-3.5 shadow-[0_10px_28px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.08)] transition-transform duration-300 group-hover:scale-[1.04]">
-                    <div className="flex items-center gap-2">
-                      <img
-                        src="https://a.espncdn.com/i/teamlogos/countries/500/idn.png"
-                        alt="Indonesia"
-                        width={22}
-                        height={22}
-                        loading="lazy"
-                        className="h-5.5 w-5.5 shrink-0 object-contain"
-                      />
-                      <span className="text-[12.5px] font-semibold tracking-tight text-[#F2F2F0]">
-                        IDN
-                      </span>
-                    </div>
-                    <div className="flex flex-col items-center leading-none">
-                      <span className="flex items-center gap-1 text-[15px] font-semibold tabular-nums tracking-[-0.03em] text-[#F2F2F0]">
-                        <span>4</span>
-                        <span className="text-[#5A5A56]">–</span>
-                        <span>2</span>
-                      </span>
-                      <span className="font-mono-clean mt-0.5 text-[9.5px] text-[#8C8C88]">
-                        FT
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[12.5px] font-semibold tracking-tight text-[#F2F2F0]">
-                        THA
-                      </span>
-                      <img
-                        src="https://a.espncdn.com/i/teamlogos/countries/500/tha.png"
-                        alt="Thailand"
-                        width={22}
-                        height={22}
-                        loading="lazy"
-                        className="h-5.5 w-5.5 shrink-0 object-contain"
-                      />
-                    </div>
-                  </div>
-                  <div className="h-[2.5px] w-14 rounded-full bg-white/20" />
-                </div>
+                <LiveIslandDemoPreview />
                 <div className="mt-4 flex items-baseline justify-between gap-3 px-0.5">
                   <h2 className="text-lg font-medium tracking-[-0.02em] text-[#F2F2F0]">
                     Live Island
@@ -818,9 +861,9 @@ ${capabilities.map((c) => `- ${c.area}: ${c.items.join(', ')}`).join('\n')}
                   </span>
                 </div>
                 <p className="mt-1 px-0.5 text-xs text-[#787872]">
-                  Top-edge notch for live football scores, Spotify, and tech news.
+                  Top-edge notch for live football scores, music with synced lyrics, and tech news.
                 </p>
-              </button>
+              </div>
 
               {/* Lab 4: Pixel Cat Drop Box */}
               <button

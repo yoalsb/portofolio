@@ -6,6 +6,37 @@ export interface ContributionDay {
   level: 0 | 1 | 2 | 3 | 4
 }
 
+export const CONTRIB_LEVELS: Record<0 | 1 | 2 | 3 | 4, string> = {
+  0: '#242423',
+  1: '#4A4A48',
+  2: '#7A7A76',
+  3: '#B8B8B2',
+  4: '#F2F2F0',
+}
+
+export function buildCalendarWeeks(
+  days: ContributionDay[],
+  weekCount: number,
+): Array<Array<ContributionDay | null>> {
+  if (days.length === 0) return []
+  const cols: Array<Array<ContributionDay | null>> = []
+  let col: Array<ContributionDay | null> = []
+  const startDow = new Date(`${days[0].date}T00:00:00Z`).getUTCDay()
+  for (let i = 0; i < startDow; i++) col.push(null)
+  for (const day of days) {
+    col.push(day)
+    if (col.length === 7) {
+      cols.push(col)
+      col = []
+    }
+  }
+  if (col.length > 0) {
+    while (col.length < 7) col.push(null)
+    cols.push(col)
+  }
+  return cols.slice(-weekCount)
+}
+
 interface ApiResponse {
   total?: { lastYear?: number }
   contributions?: ContributionDay[]

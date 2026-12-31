@@ -6,6 +6,7 @@ import {
   useIslandData,
   type IslandMode,
   type LeagueCode,
+  type MatchEvent,
   type SoccerMatch,
 } from '../hooks/useIslandData'
 import { usePortfolio } from '../hooks/usePortfolio'
@@ -27,6 +28,7 @@ const IOS_EASE = [0.32, 0.72, 0, 1] as const
 const NOTCH_W = 84
 const NOTCH_H = 18
 const PILL_H = 48
+const PILL_EVENT_H = 26
 const IDLE_COLLAPSE_MS = 4500
 
 type IslandView = 'dot' | 'pill' | 'expanded'
@@ -124,6 +126,33 @@ function Crest({ src, abbr, size = 22 }: { src: string; abbr: string; size?: num
   )
 }
 
+function EventIcon({ kind }: { kind: MatchEvent['kind'] }) {
+  if (kind === 'yellow') {
+    return (
+      <span
+        className="inline-block h-[10px] w-[7px] shrink-0 rounded-[1.5px] bg-[#FACC15]"
+        aria-hidden="true"
+      />
+    )
+  }
+  if (kind === 'red') {
+    return (
+      <span
+        className="inline-block h-[10px] w-[7px] shrink-0 rounded-[1.5px] bg-[#EF4444]"
+        aria-hidden="true"
+      />
+    )
+  }
+  return (
+    <span
+      className={`inline-block h-2 w-2 shrink-0 rounded-full ${
+        kind === 'own-goal' ? 'bg-[#F87171]' : 'bg-[#4ADE80]'
+      }`}
+      aria-hidden="true"
+    />
+  )
+}
+
 function ScoreReadout({ match }: { match: SoccerMatch }) {
   const isLive = match.state === 'in'
   const isPre = match.state === 'pre'
@@ -145,7 +174,13 @@ function ScoreReadout({ match }: { match: SoccerMatch }) {
           isLive ? 'text-[#4ADE80]' : 'text-[#8C8C88]'
         }`}
       >
-        <span>{isLive ? `LIVE · ${match.statusLabel}` : match.statusLabel}</span>
+        <span>
+          {isLive
+            ? `LIVE · ${match.statusLabel}`
+            : match.state === 'post' && match.shortDate
+              ? `${match.statusLabel} · ${match.shortDate}`
+              : match.statusLabel}
+        </span>
       </div>
     </div>
   )
@@ -173,6 +208,8 @@ export function LiveIsland() {
   const [view, setView] = useState<IslandView>('pill')
   const [hovered, setHovered] = useState(false)
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null)
+  const [showAllEvents, setShowAllEvents] = useState(false)
+  const [pillEventIdx, setPillEventIdx] = useState(0)
   const [newsIdx, setNewsIdx] = useState(0)
   const [bodyHeight, setBodyHeight] = useState(0)
   const [query, setQuery] = useState('')
@@ -185,9 +222,19 @@ export function LiveIsland() {
 
   const rootRef = useRef<HTMLDivElement | null>(null)
   const bodyRef = useRef<HTMLDivElement | null>(null)
+  const matchStripRef = useRef<HTMLDivElement | null>(null)
   const searchAbortRef = useRef<AbortController | null>(null)
   const suggestAbortRef = useRef<AbortController | null>(null)
+  const [stripEdge, setStripEdge] = useState({ left: false, right: false })
   const vw = useViewportWidth()
+
+  const syncStripEdge = useCallback(() => {
+    const el = matchStripRef.current
+    if (!el) return
+    const left = el.scrollLeft > 4
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4
+    setStripEdge((prev) => (prev.left === left && prev.right === right ? prev : { left, right }))
+  }, [])
 
   const { config } = usePortfolio()
   const { matches, loadingScores, news, loadingNews } = useIslandData(mode, league)
@@ -314,6 +361,12 @@ export function LiveIsland() {
   const activeNews = news[newsIdx % Math.max(1, news.length)] ?? null
   const isDot = view === 'dot'
   const expanded = view === 'expanded'
+  const pillEvents = activeMatch?.events ?? []
+  const showPillEvent =
+    view === 'pill' && mode === 'scores' && pillEvents.length > 0
+  const activePillEvent = showPillEvent
+    ? pillEvents[pillEventIdx % pillEvents.length]
+    : null
 
   const pillW =
     showLyricPill && !isNarrow
@@ -321,7 +374,11 @@ export function LiveIsland() {
       : Math.min(showLyricPill ? 316 : 284, Math.max(216, vw - 116))
   const expandedW = Math.min(392, vw - 24)
   const targetW = isDot ? NOTCH_W : expanded ? expandedW : pillW
-  const targetH = isDot ? NOTCH_H : expanded ? PILL_H + bodyHeight : PILL_H
+  const targetH = isDot
+    ? NOTCH_H
+    : expanded
+      ? PILL_H + bodyHeight
+      : PILL_H + (showPillEvent ? PILL_EVENT_H : 0)
   const overlapsCorner =
     expanded && vw / 2 + expandedW / 2 > vw - (vw < 640 ? 56 : 114)
   const targetY = isDot ? 0 : overlapsCorner ? (vw < 640 ? 56 : 12) : 12
@@ -360,7 +417,21 @@ export function LiveIsland() {
     searching,
     searchError,
     activeMatch?.id,
+    showAllEvents,
+    activeMatch?.events.length,
   ])
+
+  useEffect(() => {
+    if (mode !== 'scores' || !expanded) return
+    const id = window.requestAnimationFrame(syncStripEdge)
+    return () => window.cancelAnimationFrame(id)
+  }, [mode, league, expanded, matches.length, syncStripEdge])
+
+  useEffect(() => {
+    if (!showPillEvent || pillEvents.length < 2) return
+    const id = window.setInterval(() => setPillEventIdx((i) => i + 1), 2800)
+    return () => window.clearInterval(id)
+  }, [showPillEvent, pillEvents.length, activeMatch?.id])
 
   useEffect(() => {
     if (mode !== 'news' || expanded || news.length < 2) return
@@ -518,11 +589,21 @@ export function LiveIsland() {
                         <Crest src={activeMatch.away.logo} abbr={activeMatch.away.abbr} size={22} />
                       </motion.div>
                     </>
-                  ) : (
-                    <div className="flex items-center gap-2 px-0.5 text-[#A8A8A4]">
-                      <span className="font-mono-clean text-[11.5px]">
-                        {loadingScores ? 'Loading scores...' : 'No matches'}
+                  ) : loadingScores ? (
+                    <div className="flex items-center justify-between gap-2 px-0.5" aria-hidden="true">
+                      <span className="flex items-center gap-2">
+                        <span className="h-[22px] w-[22px] rounded-full bg-white/[0.08]" />
+                        <span className="h-2.5 w-7 rounded-full bg-white/[0.08]" />
                       </span>
+                      <span className="h-2.5 w-9 rounded-full bg-white/[0.08]" />
+                      <span className="flex items-center gap-2">
+                        <span className="h-2.5 w-7 rounded-full bg-white/[0.08]" />
+                        <span className="h-[22px] w-[22px] rounded-full bg-white/[0.08]" />
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-center px-0.5 text-[#8C8C88]">
+                      <span className="font-mono-clean text-[11px]">No matches</span>
                     </div>
                   )}
                 </motion.div>
@@ -644,6 +725,47 @@ export function LiveIsland() {
           </motion.span>
         </motion.button>
 
+        {/* ================= PILL EVENT TICKER (SCORES SHOW-OFF) ================= */}
+        {showPillEvent && activePillEvent && (
+          <button
+            type="button"
+            onClick={() => setView('expanded')}
+            style={{ height: PILL_EVENT_H }}
+            className="flex w-full cursor-pointer items-center justify-between gap-2 border-t border-white/[0.06] bg-white/[0.025] px-3.5 text-left"
+          >
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={`${activeMatch?.id}-${activePillEvent.clock}-${activePillEvent.kind}-${pillEventIdx % pillEvents.length}`}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16, ease: IOS_EASE }}
+                className="flex min-w-0 flex-1 items-center gap-1.5 text-[10.5px] text-[#D6D6D2]"
+              >
+                <span className="font-mono-clean shrink-0 text-[9.5px] tabular-nums text-[#787872]">
+                  {activePillEvent.clock}
+                </span>
+                <EventIcon kind={activePillEvent.kind} />
+                <span className="truncate">
+                  {activePillEvent.player || activePillEvent.text}
+                  {activePillEvent.kind === 'penalty' ? ' (P)' : ''}
+                  {activePillEvent.kind === 'own-goal' ? ' (OG)' : ''}
+                </span>
+                {activePillEvent.teamAbbr && (
+                  <span className="font-mono-clean ml-auto shrink-0 text-[9px] text-[#6E6E68]">
+                    {activePillEvent.teamAbbr}
+                  </span>
+                )}
+              </motion.span>
+            </AnimatePresence>
+            {pillEvents.length > 1 && (
+              <span className="font-mono-clean shrink-0 text-[9px] text-[#5A5A56]">
+                {(pillEventIdx % pillEvents.length) + 1}/{pillEvents.length}
+              </span>
+            )}
+          </button>
+        )}
+
         {/* ================= EXPANDABLE DRAWER (FIXED WIDTH, GPU FADE) ================= */}
         <motion.div
           ref={bodyRef}
@@ -714,52 +836,174 @@ export function LiveIsland() {
                 transition={{ duration: 0.14 }}
                 className="space-y-2.5"
               >
-                {activeMatch?.lastEvent && (
-                  <div className="flex items-center justify-between gap-2 rounded-[10px] bg-white/[0.04] px-3 py-2 text-[12px] text-[#D6D6D2]">
-                    <span className="truncate">{activeMatch.lastEvent}</span>
-                    <a
-                      href={activeMatch.matchUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="font-mono-clean shrink-0 text-[10.5px] text-[#8C8C88] transition-colors hover:text-[#F2F2F0]"
-                    >
-                      Detail ↗
-                    </a>
+                {activeMatch && (activeMatch.events.length > 0 || activeMatch.lastEvent) && (
+                  <div className="overflow-hidden rounded-[10px] bg-white/[0.04]">
+                    {activeMatch.events.length > 0 ? (
+                      <>
+                        <div className="flex items-center justify-between gap-2 px-3 py-2 text-[12px] text-[#D6D6D2]">
+                          <button
+                            type="button"
+                            onClick={() => setShowAllEvents((v) => !v)}
+                            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left"
+                          >
+                            <span className="font-mono-clean shrink-0 text-[10.5px] tabular-nums text-[#8C8C88]">
+                              {activeMatch.events[0].clock}
+                            </span>
+                            <EventIcon kind={activeMatch.events[0].kind} />
+                            <span className="truncate">
+                              {activeMatch.events[0].player || activeMatch.events[0].text}
+                              {activeMatch.events[0].kind === 'penalty' ? ' (P)' : ''}
+                              {activeMatch.events[0].kind === 'own-goal' ? ' (OG)' : ''}
+                              {activeMatch.events[0].teamAbbr ? (
+                                <span className="font-mono-clean ml-1.5 text-[10px] text-[#787872]">
+                                  {activeMatch.events[0].teamAbbr}
+                                </span>
+                              ) : null}
+                            </span>
+                          </button>
+                          <div className="flex shrink-0 items-center gap-2">
+                            {activeMatch.events.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => setShowAllEvents((v) => !v)}
+                                className="font-mono-clean cursor-pointer text-[10px] text-[#8C8C88] transition-colors hover:text-[#F2F2F0]"
+                              >
+                                {showAllEvents ? '−' : `+${activeMatch.events.length - 1}`}
+                              </button>
+                            )}
+                            <a
+                              href={activeMatch.matchUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="font-mono-clean text-[10.5px] text-[#8C8C88] transition-colors hover:text-[#F2F2F0]"
+                            >
+                              Detail ↗
+                            </a>
+                          </div>
+                        </div>
+
+                        {showAllEvents && activeMatch.events.length > 1 && (
+                          <div className="island-scroll max-h-[124px] space-y-1.5 overflow-y-auto border-t border-white/[0.06] px-3 py-2">
+                            {activeMatch.events.slice(1).map((ev, i) => (
+                              <div
+                                key={`${ev.clock}-${ev.player}-${i}`}
+                                className="flex items-center gap-2 text-[11.5px] text-[#C8C8C2]"
+                              >
+                                <span className="font-mono-clean w-8 shrink-0 text-[10px] tabular-nums text-[#787872]">
+                                  {ev.clock}
+                                </span>
+                                <EventIcon kind={ev.kind} />
+                                <span className="min-w-0 flex-1 truncate">
+                                  {ev.player || ev.text}
+                                  {ev.kind === 'penalty' ? ' (P)' : ''}
+                                  {ev.kind === 'own-goal' ? ' (OG)' : ''}
+                                </span>
+                                {ev.teamAbbr && (
+                                  <span className="font-mono-clean shrink-0 text-[10px] text-[#6E6E68]">
+                                    {ev.teamAbbr}
+                                  </span>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <div className="flex items-center justify-between gap-2 px-3 py-2 text-[12px] text-[#D6D6D2]">
+                        <span className="truncate">{activeMatch.lastEvent}</span>
+                        <a
+                          href={activeMatch.matchUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-mono-clean shrink-0 text-[10.5px] text-[#8C8C88] transition-colors hover:text-[#F2F2F0]"
+                        >
+                          Detail ↗
+                        </a>
+                      </div>
+                    )}
                   </div>
                 )}
 
                 {matches.length > 0 && (
-                  <div className="flex snap-x gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                    {matches.slice(0, 10).map((m) => {
-                      const isSel = activeMatch?.id === m.id
-                      return (
-                        <button
-                          key={m.id}
-                          type="button"
-                          onClick={() => setSelectedMatchId(m.id)}
-                          className={`flex min-w-[82px] shrink-0 snap-start cursor-pointer flex-col items-center gap-1 rounded-[12px] px-2.5 py-2 transition-colors active:scale-95 ${
-                            isSel
-                              ? 'bg-white/[0.12] ring-1 ring-white/15'
-                              : 'bg-white/[0.03] hover:bg-white/[0.07]'
-                          }`}
-                        >
-                          <div className="flex items-center gap-1.5">
-                            <Crest src={m.home.logo} abbr={m.home.abbr} size={18} />
-                            <Crest src={m.away.logo} abbr={m.away.abbr} size={18} />
-                          </div>
-                          <span className="font-mono-clean text-[10px] text-[#A8A8A4]">
-                            {m.home.abbr} {m.away.abbr}
-                          </span>
-                          <span
-                            className={`font-mono-clean text-[11px] font-semibold tabular-nums ${
-                              m.state === 'in' ? 'text-[#4ADE80]' : 'text-[#E4E4E0]'
+                  <div className="relative">
+                    <div
+                      ref={matchStripRef}
+                      onScroll={syncStripEdge}
+                      className="island-scroll flex snap-x gap-2 overflow-x-auto pb-1.5"
+                    >
+                      {matches.map((m) => {
+                        const isSel = activeMatch?.id === m.id
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedMatchId(m.id)
+                              setShowAllEvents(false)
+                            }}
+                            className={`flex min-w-[82px] shrink-0 snap-start cursor-pointer flex-col items-center gap-0.5 rounded-[12px] px-2.5 py-2 transition-colors active:scale-95 ${
+                              isSel
+                                ? 'bg-white/[0.12] ring-1 ring-white/15'
+                                : 'bg-white/[0.03] hover:bg-white/[0.07]'
                             }`}
                           >
-                            {m.state === 'pre' ? m.shortDate : `${m.home.score}–${m.away.score}`}
-                          </span>
+                            <div className="mb-0.5 flex items-center gap-1.5">
+                              <Crest src={m.home.logo} abbr={m.home.abbr} size={18} />
+                              <Crest src={m.away.logo} abbr={m.away.abbr} size={18} />
+                            </div>
+                            <span className="font-mono-clean text-[10px] text-[#A8A8A4]">
+                              {m.home.abbr} {m.away.abbr}
+                            </span>
+                            <span
+                              className={`font-mono-clean text-[11px] font-semibold tabular-nums leading-tight ${
+                                m.state === 'in' ? 'text-[#4ADE80]' : 'text-[#E4E4E0]'
+                              }`}
+                            >
+                              {m.state === 'pre' ? m.shortDate : `${m.home.score}–${m.away.score}`}
+                            </span>
+                            {m.state === 'post' && m.shortDate && (
+                              <span className="font-mono-clean text-[9px] leading-none text-[#6E6E68]">
+                                {m.shortDate}
+                              </span>
+                            )}
+                          </button>
+                        )
+                      })}
+                    </div>
+
+                    {stripEdge.left && (
+                      <div className="pointer-events-none absolute inset-y-0 left-0 flex w-7 items-center bg-gradient-to-r from-[#070707] to-transparent pb-1.5">
+                        <button
+                          type="button"
+                          aria-label="Scroll matches left"
+                          onClick={() =>
+                            matchStripRef.current?.scrollBy({ left: -180, behavior: 'smooth' })
+                          }
+                          className="pointer-events-auto flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-[#161616]/90 text-[#D6D6D2] ring-1 ring-white/10 transition-colors hover:bg-[#222220] hover:text-white"
+                        >
+                          <svg viewBox="0 0 16 16" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M10 3.5L5.5 8l4.5 4.5" />
+                          </svg>
                         </button>
-                      )
-                    })}
+                      </div>
+                    )}
+
+                    {stripEdge.right && (
+                      <div className="pointer-events-none absolute inset-y-0 right-0 flex w-7 items-center justify-end bg-gradient-to-l from-[#070707] to-transparent pb-1.5">
+                        <button
+                          type="button"
+                          aria-label="Scroll matches right"
+                          onClick={() =>
+                            matchStripRef.current?.scrollBy({ left: 180, behavior: 'smooth' })
+                          }
+                          className="pointer-events-auto flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-[#161616]/90 text-[#D6D6D2] ring-1 ring-white/10 transition-colors hover:bg-[#222220] hover:text-white"
+                        >
+                          <svg viewBox="0 0 16 16" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M6 3.5L10.5 8 6 12.5" />
+                          </svg>
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -776,6 +1020,7 @@ export function LiveIsland() {
                         onClick={() => {
                           setLeague(lt.code)
                           setSelectedMatchId(null)
+                          setShowAllEvents(false)
                         }}
                         className={`relative flex h-10 cursor-pointer items-center justify-center rounded-[10px] transition-opacity ${
                           active ? 'opacity-100' : 'opacity-50 hover:bg-white/[0.05] hover:opacity-90'

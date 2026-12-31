@@ -22,18 +22,43 @@ const json = (data: unknown, status = 200, maxAge = 30) =>
     },
   })
 
+function yyyymmdd(offsetDays: number): string {
+  const d = new Date(Date.now() + offsetDays * 86_400_000)
+  return d.toISOString().slice(0, 10).replace(/-/g, '')
+}
+
+async function fetchEspnScoreboard(url: string): Promise<Array<{ id?: string }>> {
+  const res = await fetch(url, { headers: { Accept: 'application/json' } })
+  if (!res.ok) return []
+  const data = (await res.json()) as { events?: Array<{ id?: string }> }
+  return Array.isArray(data.events) ? data.events : []
+}
+
 async function handleScores(url: URL) {
   const league = url.searchParams.get('league') || 'eng.1'
   if (!ALLOWED_LEAGUES.has(league)) {
     return json({ error: 'Unsupported league' }, 400, 10)
   }
-  const espnUrl = `https://site.api.espn.com/apis/site/v2/sports/soccer/${league}/scoreboard`
-  const res = await fetch(espnUrl, { headers: { Accept: 'application/json' } })
-  if (!res.ok) {
-    return json({ events: [] }, 502, 10)
+  const base = `https://site.api.espn.com/apis/site/v2/sports/soccer/${league}/scoreboard`
+  const settled = await Promise.allSettled([
+    fetchEspnScoreboard(base),
+    fetchEspnScoreboard(`${base}?dates=${yyyymmdd(-1)}`),
+    fetchEspnScoreboard(`${base}?dates=${yyyymmdd(-2)}`),
+  ])
+
+  const seen = new Set<string>()
+  const events: Array<{ id?: string }> = []
+  for (const r of settled) {
+    if (r.status !== 'fulfilled') continue
+    for (const ev of r.value) {
+      const key = ev?.id
+      if (key && seen.has(key)) continue
+      if (key) seen.add(key)
+      events.push(ev)
+    }
   }
-  const data = (await res.json()) as { events?: unknown[] }
-  return json({ league, events: data.events ?? [] }, 200, 45)
+
+  return json({ league, events }, 200, 45)
 }
 
 async function handleSpotify(env: Env) {

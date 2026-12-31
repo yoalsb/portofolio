@@ -39,15 +39,25 @@ export interface SoccerTeam {
   score: string
 }
 
+export interface MatchEvent {
+  kind: 'goal' | 'penalty' | 'own-goal' | 'yellow' | 'red'
+  clock: string
+  player: string
+  teamAbbr: string
+  text: string
+}
+
 export interface SoccerMatch {
   id: string
   league: LeagueCode
   home: SoccerTeam
   away: SoccerTeam
   state: 'pre' | 'in' | 'post'
+  kickoffMs: number
   statusLabel: string
   shortDate: string
   lastEvent: string | null
+  events: MatchEvent[]
   matchUrl: string
 }
 
@@ -73,7 +83,12 @@ interface EspnCompetitor {
 interface EspnDetail {
   clock?: { displayValue?: string }
   team?: { id?: string }
+  type?: { text?: string }
   scoringPlay?: boolean
+  yellowCard?: boolean
+  redCard?: boolean
+  penaltyKick?: boolean
+  ownGoal?: boolean
   athletesInvolved?: Array<{ shortName?: string }>
 }
 
@@ -135,18 +150,50 @@ function normalizeMatch(ev: EspnEvent, league: LeagueCode): SoccerMatch | null {
     score: state === 'pre' ? '' : awayRaw.score ?? '0',
   }
 
-  const scoring = (comp?.details ?? []).filter((d) => d.scoringPlay)
-  const latest = scoring[scoring.length - 1]
+  const rawDetails = comp?.details ?? []
+  const events: MatchEvent[] = []
+  for (const d of rawDetails) {
+    const typeText = (d.type?.text ?? '').toLowerCase()
+    let kind: MatchEvent['kind'] | null = null
+    if (d.redCard || typeText.includes('red card')) kind = 'red'
+    else if (d.yellowCard || typeText.includes('yellow card')) kind = 'yellow'
+    else if (d.ownGoal || typeText.includes('own goal')) kind = 'own-goal'
+    else if (d.penaltyKick || typeText.includes('penalty')) {
+      kind = d.scoringPlay ? 'penalty' : null
+    } else if (d.scoringPlay) {
+      kind = 'goal'
+    }
+    if (!kind) continue
+    const teamAbbr =
+      d.team?.id === home.id ? home.abbr : d.team?.id === away.id ? away.abbr : ''
+    const player = d.athletesInvolved?.[0]?.shortName ?? ''
+    const clock = d.clock?.displayValue ?? ''
+    const text =
+      kind === 'red'
+        ? 'Red card'
+        : kind === 'yellow'
+          ? 'Yellow card'
+          : kind === 'own-goal'
+            ? 'Own goal'
+            : kind === 'penalty'
+              ? 'Penalty'
+              : 'Goal'
+    events.push({ kind, clock, player, teamAbbr, text })
+  }
+  // Show newest event first (Google Live Score style)
+  events.reverse()
+
+  const latest = events[0]
   let lastEvent: string | null = null
   if (latest) {
-    const teamAbbr =
-      latest.team?.id === home.id ? home.abbr : latest.team?.id === away.id ? away.abbr : ''
-    const scorer = latest.athletesInvolved?.[0]?.shortName
-    const clock = latest.clock?.displayValue ?? ''
-    lastEvent = ['Goal', teamAbbr, scorer, clock].filter(Boolean).join(' · ')
+    lastEvent = [latest.clock, latest.text, latest.player, latest.teamAbbr]
+      .filter(Boolean)
+      .join(' · ')
   } else if (state === 'pre') {
     lastEvent = `${home.name} vs ${away.name} · ${formatKickoff(ev.date)}`
   }
+
+  const kickoffMs = ev.date ? Date.parse(ev.date) : 0
 
   return {
     id: ev.id ?? `${home.abbr}-${away.abbr}`,
@@ -154,9 +201,11 @@ function normalizeMatch(ev: EspnEvent, league: LeagueCode): SoccerMatch | null {
     home,
     away,
     state,
+    kickoffMs: Number.isFinite(kickoffMs) ? kickoffMs : 0,
     statusLabel,
     shortDate: formatKickoff(ev.date),
     lastEvent,
+    events: events.slice(0, 8),
     matchUrl: ev.links?.[0]?.href ?? 'https://www.espn.com/soccer/',
   }
 }
@@ -167,6 +216,18 @@ function getHostname(rawUrl: string): string {
   } catch {
     return 'news.ycombinator.com'
   }
+}
+
+function yyyymmdd(offsetDays: number): string {
+  const d = new Date(Date.now() + offsetDays * 86_400_000)
+  return d.toISOString().slice(0, 10).replace(/-/g, '')
+}
+
+async function fetchEspnEvents(url: string): Promise<EspnEvent[]> {
+  const res = await fetch(url).catch(() => null)
+  if (!res || !res.ok) return []
+  const data = (await res.json()) as { events?: EspnEvent[] }
+  return Array.isArray(data.events) ? data.events : []
 }
 
 const isVisible = () => typeof document === 'undefined' || document.visibilityState === 'visible'
@@ -187,12 +248,20 @@ export function useIslandData(mode: IslandMode, league: LeagueCode) {
         const data = (await proxyRes.json()) as { events?: EspnEvent[] }
         events = data.events ?? []
       } else {
-        const directRes = await fetch(
-          `https://site.api.espn.com/apis/site/v2/sports/soccer/${targetLeague}/scoreboard`,
-        )
-        if (directRes.ok) {
-          const data = (await directRes.json()) as { events?: EspnEvent[] }
-          events = data.events ?? []
+        const base = `https://site.api.espn.com/apis/site/v2/sports/soccer/${targetLeague}/scoreboard`
+        const settled = await Promise.allSettled([
+          fetchEspnEvents(base),
+          fetchEspnEvents(`${base}?dates=${yyyymmdd(-1)}`),
+          fetchEspnEvents(`${base}?dates=${yyyymmdd(-2)}`),
+        ])
+        const seen = new Set<string>()
+        for (const r of settled) {
+          if (r.status !== 'fulfilled') continue
+          for (const ev of r.value) {
+            if (ev.id && seen.has(ev.id)) continue
+            if (ev.id) seen.add(ev.id)
+            events.push(ev)
+          }
         }
       }
 
@@ -201,7 +270,10 @@ export function useIslandData(mode: IslandMode, league: LeagueCode) {
         .filter((m): m is SoccerMatch => Boolean(m))
         .sort((a, b) => {
           const rank = (s: SoccerMatch['state']) => (s === 'in' ? 0 : s === 'post' ? 1 : 2)
-          return rank(a.state) - rank(b.state)
+          const dr = rank(a.state) - rank(b.state)
+          if (dr !== 0) return dr
+          // Finished matches: most recent first. Upcoming: soonest first.
+          return a.state === 'post' ? b.kickoffMs - a.kickoffMs : a.kickoffMs - b.kickoffMs
         })
     } catch {
       return []
@@ -245,7 +317,8 @@ export function useIslandData(mode: IslandMode, league: LeagueCode) {
     }
   }, [])
 
-  // Fetch active soccer league lazily (only when Scores mode is active + tab visible)
+  // Fetch active soccer league lazily (20s polling during live matches, 60s otherwise)
+  const hasLiveMatch = matches.some((m) => m.state === 'in')
   useEffect(() => {
     if (mode !== 'scores') return
     let active = true
@@ -258,12 +331,12 @@ export function useIslandData(mode: IslandMode, league: LeagueCode) {
     void run()
     const id = window.setInterval(() => {
       if (isVisible()) void run()
-    }, 60000)
+    }, hasLiveMatch ? 20_000 : 60_000)
     return () => {
       active = false
       window.clearInterval(id)
     }
-  }, [mode, league, loadScores])
+  }, [mode, league, loadScores, hasLiveMatch])
 
   // Fetch HN news lazily on first visit to News tab
   useEffect(() => {
