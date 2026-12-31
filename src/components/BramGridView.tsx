@@ -7,6 +7,7 @@ export type ActivePanel =
   | { kind: 'about' }
   | { kind: 'building' }
   | { kind: 'work'; slug?: string }
+  | { kind: 'labs' }
   | { kind: 'contact' }
 
 interface BramGridViewProps {
@@ -125,37 +126,60 @@ export function BramGridView({
 
       {/* ================= BOTTOM ROW: Phone (stack + 2-col pair) -> Tablet (12 + 6 + 6) -> Desktop (3 + 6 + 3) ================= */}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12 sm:gap-3 lg:flex-1">
-        {/* Tile 3: Studio / Featured Work */}
-        <motion.button
-          type="button"
-          onClick={() =>
-            onOpenPanel({ kind: 'work', slug: owner.studioWorkSlug || works[0]?.slug })
-          }
-          whileHover={{ backgroundColor: '#1C1C1C' }}
-          whileTap={{ scale: 0.994 }}
-          className="group order-2 flex min-h-[164px] cursor-pointer flex-col justify-between overflow-hidden rounded-[10px] bg-[#161616] p-5 text-left transition-colors active:bg-[#1E1E1E] sm:col-span-6 sm:min-h-[200px] sm:p-6 lg:order-1 lg:col-span-3 lg:min-h-0"
-        >
-          <span className="font-mono-clean text-[11px] text-[#8C8C88] transition-opacity duration-300 hover-desktop:opacity-0 hover-desktop:group-hover:opacity-100">
-            Studio &amp; Production
-          </span>
-
-          <div className="pointer-events-none my-4 flex items-center justify-center opacity-90 transition-all duration-400 ease-out sm:my-3 hover-desktop:opacity-0 hover-desktop:group-hover:scale-105 hover-desktop:group-hover:opacity-95">
-            <img
-              src="/ayeuna-logo.png"
-              alt={owner.studio}
-              className="max-h-12 w-auto max-w-[74%] object-contain sm:max-h-14 lg:max-h-16"
-            />
-          </div>
-
-          <div className="flex items-end justify-between gap-3">
-            <span className="shrink-0 whitespace-nowrap text-[18px] font-medium tracking-[-0.02em] text-[#F2F2F0] sm:text-[19px]">
-              {tileLabels.studio}
+        {/* Left Pair: Ayeuna + Labs (Side-by-side 2 cols on Phone, Stacked 2 rows on Tablet & Desktop) */}
+        <div className="order-2 grid grid-cols-2 gap-2.5 sm:col-span-6 sm:grid-cols-1 sm:grid-rows-2 sm:gap-3 lg:order-1 lg:col-span-3">
+          <motion.button
+            type="button"
+            onClick={() =>
+              onOpenPanel({ kind: 'work', slug: owner.studioWorkSlug || works[0]?.slug })
+            }
+            whileHover={{ backgroundColor: '#1C1C1C' }}
+            whileTap={{ scale: 0.99 }}
+            className="group flex min-h-[116px] cursor-pointer flex-col justify-between overflow-hidden rounded-[10px] bg-[#161616] p-4 text-left transition-colors active:bg-[#1E1E1E] sm:min-h-[94px] sm:p-6 lg:min-h-0"
+          >
+            <span className="font-mono-clean text-[11px] text-[#8C8C88] transition-opacity duration-300 hover-desktop:opacity-0 hover-desktop:group-hover:opacity-100">
+              Studio
             </span>
-            <span className="font-mono-clean shrink-0 text-[11px] text-[#8C8C88] transition-opacity duration-300 hover-desktop:opacity-0 hover-desktop:group-hover:opacity-100">
-              →
+
+            <div className="pointer-events-none my-1 flex items-center justify-center opacity-90 transition-all duration-400 ease-out hover-desktop:opacity-0 hover-desktop:group-hover:scale-105 hover-desktop:group-hover:opacity-95">
+              <img
+                src="/ayeuna-logo.png"
+                alt={owner.studio}
+                className="max-h-7 w-auto max-w-[78%] object-contain sm:max-h-9 lg:max-h-10"
+              />
+            </div>
+
+            <div className="flex items-end justify-between gap-2">
+              <span className="shrink-0 whitespace-nowrap text-[17px] font-medium tracking-[-0.02em] text-[#F2F2F0] sm:text-[19px]">
+                {tileLabels.studio}
+              </span>
+              <span className="font-mono-clean shrink-0 text-[11px] text-[#8C8C88] transition-opacity duration-300 hover-desktop:opacity-0 hover-desktop:group-hover:opacity-100">
+                →
+              </span>
+            </div>
+          </motion.button>
+
+          <motion.button
+            type="button"
+            onClick={() => onOpenPanel({ kind: 'labs' })}
+            whileHover={{ backgroundColor: '#1C1C1C' }}
+            whileTap={{ scale: 0.99 }}
+            className="group flex min-h-[116px] cursor-pointer flex-col justify-between rounded-[10px] bg-[#161616] p-4 text-left transition-colors active:bg-[#1E1E1E] sm:min-h-[94px] sm:p-6 lg:min-h-0"
+          >
+            <span className="font-mono-clean text-[11px] text-[#8C8C88] transition-opacity duration-300 hover-desktop:opacity-0 hover-desktop:group-hover:opacity-100">
+              <span className="sm:hidden">Play</span>
+              <span className="hidden sm:inline">Experiments</span>
             </span>
-          </div>
-        </motion.button>
+            <div className="flex items-end justify-between gap-2">
+              <span className="shrink-0 whitespace-nowrap text-[17px] font-medium tracking-[-0.02em] text-[#F2F2F0] sm:text-[19px]">
+                {tileLabels.labs}
+              </span>
+              <span className="font-mono-clean shrink-0 text-[11px] text-[#8C8C88] transition-opacity duration-300 hover-desktop:opacity-0 hover-desktop:group-hover:opacity-100">
+                →
+              </span>
+            </div>
+          </motion.button>
+        </div>
 
         {/* Tile 4: Building (GitHub), prominent full-width on tablet, 6 cols on desktop */}
         <motion.button

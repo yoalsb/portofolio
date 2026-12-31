@@ -79,6 +79,7 @@ export interface AppearanceSettings {
     about: string
     work: string
     studio: string
+    labs: string
     building: string
     ask: string
     contact: string
@@ -212,6 +213,7 @@ export const DEFAULT_CONFIG: PortfolioConfig = {
       about: 'About me',
       work: 'Work',
       studio: 'Ayeuna Creative',
+      labs: 'Labs',
       building: 'Building',
       ask: 'Ask Me',
       contact: 'Contact',

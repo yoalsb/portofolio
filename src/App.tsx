@@ -31,6 +31,7 @@ function parseLocationToView(): RouteView {
   if (path === '/ask') return { kind: 'ask' }
   if (path === '/about') return { kind: 'panel', panel: { kind: 'about' } }
   if (path === '/building') return { kind: 'panel', panel: { kind: 'building' } }
+  if (path === '/labs') return { kind: 'panel', panel: { kind: 'labs' } }
   if (path === '/contact') return { kind: 'panel', panel: { kind: 'contact' } }
   if (path === '/work') return { kind: 'panel', panel: { kind: 'work' } }
   if (path.startsWith('/work/')) {
@@ -276,6 +277,7 @@ export function App() {
               timeWib={timeWib}
               onClose={closeToHome}
               onSelectWork={(slug) => openPanel({ kind: 'work', slug })}
+              onOpenShell={openShell}
             />
           )}
         </AnimatePresence>

@@ -15,6 +15,7 @@ interface DetailOverlayProps {
   timeWib: string
   onClose: () => void
   onSelectWork: (slug: string) => void
+  onOpenShell: () => void
 }
 
 const DARK_LEVELS: Record<0 | 1 | 2 | 3 | 4, string> = {
@@ -44,6 +45,7 @@ export function DetailOverlay({
   timeWib,
   onClose,
   onSelectWork,
+  onOpenShell,
 }: DetailOverlayProps) {
   const { config } = usePortfolio()
   const { owner, works, capabilities, recentLog } = config
@@ -692,6 +694,172 @@ ${capabilities.map((c) => `- ${c.area}: ${c.items.join(', ')}`).join('\n')}
                 )}
               </div>
             </form>
+          </div>
+        )}
+
+        {/* ================= LABS (INTERACTIVE EXPERIMENTS) ================= */}
+        {panel.kind === 'labs' && (
+          <div>
+            <h1 className="text-3xl font-medium tracking-[-0.03em] sm:text-4xl md:text-5xl">
+              Labs
+            </h1>
+
+            <div className="mt-8 grid grid-cols-1 gap-3.5 sm:mt-10 sm:grid-cols-2 sm:gap-4">
+              {/* Lab 1: pixpet playground */}
+              <a
+                href="https://yoalsb.github.io/pixpet/"
+                target="_blank"
+                rel="noreferrer"
+                className="group flex flex-col justify-between rounded-[14px] bg-[#141413] p-4 transition-colors hover:bg-[#191918] active:scale-[0.99]"
+              >
+                <div className="flex h-36 items-center justify-center overflow-hidden rounded-[10px] bg-[#0D0D0C]">
+                  <WorkBentoPreview kind="pixpet" title="pixpet" compact />
+                </div>
+                <div className="mt-4 flex items-baseline justify-between gap-3 px-0.5">
+                  <h2 className="text-lg font-medium tracking-[-0.02em] text-[#F2F2F0]">
+                    pixpet
+                  </h2>
+                  <span className="font-mono-clean text-[11px] text-[#8C8C88] group-hover:text-[#F2F2F0]">
+                    Playground ↗
+                  </span>
+                </div>
+                <p className="mt-1 px-0.5 text-xs text-[#787872]">
+                  31 pixel pets, 11 locomotion styles, 8 tap interactions.
+                </p>
+              </a>
+
+              {/* Lab 2: Lighthouse Chat */}
+              <button
+                type="button"
+                onClick={onOpenShell}
+                className="group flex cursor-pointer flex-col justify-between rounded-[14px] bg-[#141413] p-4 text-left transition-colors hover:bg-[#191918] active:scale-[0.99]"
+              >
+                <div className="relative flex h-36 items-center justify-center overflow-hidden rounded-[10px] bg-[#0D0D0C]">
+                  <div
+                    className="h-24 w-48 rounded-full opacity-55 transition-transform duration-300 group-hover:scale-110"
+                    style={{
+                      background: `conic-gradient(from 230deg at 50% 50%, transparent 0deg, ${config.appearance.accentHex}88 38deg, transparent 78deg)`,
+                      filter: 'blur(18px)',
+                    }}
+                  />
+                  <span
+                    className="font-mono-clean absolute text-xs uppercase tracking-[0.08em]"
+                    style={{ color: config.appearance.accentHex }}
+                  >
+                    Ask AI · ⌘K
+                  </span>
+                </div>
+                <div className="mt-4 flex items-baseline justify-between gap-3 px-0.5">
+                  <h2 className="text-lg font-medium tracking-[-0.02em] text-[#F2F2F0]">
+                    Lighthouse
+                  </h2>
+                  <span className="font-mono-clean text-[11px] text-[#8C8C88] group-hover:text-[#F2F2F0]">
+                    Open →
+                  </span>
+                </div>
+                <p className="mt-1 px-0.5 text-xs text-[#787872]">
+                  Beam-lit personal RAG chat with gyro aiming on mobile.
+                </p>
+              </button>
+
+              {/* Lab 3: Live Island Notch */}
+              <button
+                type="button"
+                onClick={onClose}
+                className="group flex cursor-pointer flex-col justify-between rounded-[14px] bg-[#141413] p-4 text-left transition-colors hover:bg-[#191918] active:scale-[0.99]"
+              >
+                <div className="flex h-36 flex-col items-center justify-center gap-3 overflow-hidden rounded-[10px] bg-[#0D0D0C]">
+                  <div className="flex h-12 w-60 items-center justify-between gap-2 rounded-full border border-white/10 bg-[#070707] px-3.5 shadow-[0_10px_28px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.08)] transition-transform duration-300 group-hover:scale-[1.04]">
+                    <div className="flex items-center gap-2">
+                      <img
+                        src="https://a.espncdn.com/i/teamlogos/countries/500/idn.png"
+                        alt="Indonesia"
+                        width={22}
+                        height={22}
+                        loading="lazy"
+                        className="h-5.5 w-5.5 shrink-0 object-contain"
+                      />
+                      <span className="text-[12.5px] font-semibold tracking-tight text-[#F2F2F0]">
+                        IDN
+                      </span>
+                    </div>
+                    <div className="flex flex-col items-center leading-none">
+                      <span className="flex items-center gap-1 text-[15px] font-semibold tabular-nums tracking-[-0.03em] text-[#F2F2F0]">
+                        <span>4</span>
+                        <span className="text-[#5A5A56]">–</span>
+                        <span>2</span>
+                      </span>
+                      <span className="font-mono-clean mt-0.5 text-[9.5px] text-[#8C8C88]">
+                        FT
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[12.5px] font-semibold tracking-tight text-[#F2F2F0]">
+                        THA
+                      </span>
+                      <img
+                        src="https://a.espncdn.com/i/teamlogos/countries/500/tha.png"
+                        alt="Thailand"
+                        width={22}
+                        height={22}
+                        loading="lazy"
+                        className="h-5.5 w-5.5 shrink-0 object-contain"
+                      />
+                    </div>
+                  </div>
+                  <div className="h-[2.5px] w-14 rounded-full bg-white/20" />
+                </div>
+                <div className="mt-4 flex items-baseline justify-between gap-3 px-0.5">
+                  <h2 className="text-lg font-medium tracking-[-0.02em] text-[#F2F2F0]">
+                    Live Island
+                  </h2>
+                  <span className="font-mono-clean text-[11px] text-[#8C8C88] group-hover:text-[#F2F2F0]">
+                    Top notch ↑
+                  </span>
+                </div>
+                <p className="mt-1 px-0.5 text-xs text-[#787872]">
+                  Top-edge notch for live football scores, Spotify, and tech news.
+                </p>
+              </button>
+
+              {/* Lab 4: Pixel Cat Drop Box */}
+              <button
+                type="button"
+                onClick={onClose}
+                className="group flex cursor-pointer flex-col justify-between rounded-[14px] bg-[#141413] p-4 text-left transition-colors hover:bg-[#191918] active:scale-[0.99]"
+              >
+                <div className="flex h-36 items-center justify-center overflow-hidden rounded-[10px] bg-[#0D0D0C]">
+                  <svg
+                    viewBox="0 0 24 18"
+                    className="h-14 w-auto transition-transform duration-300 group-hover:-translate-y-1"
+                    shapeRendering="crispEdges"
+                    aria-hidden="true"
+                  >
+                    <rect x="0" y="3" width="5" height="2" fill="#3E2918" />
+                    <rect x="1" y="4" width="4" height="3" fill="#E2B684" />
+                    <rect x="19" y="3" width="5" height="2" fill="#3E2918" />
+                    <rect x="19" y="4" width="4" height="3" fill="#D4A26E" />
+                    <rect x="3" y="4" width="18" height="1" fill="#3E2918" />
+                    <rect x="4" y="5" width="16" height="2" fill="#2A1C12" />
+                    <rect x="3" y="7" width="18" height="10" fill="#3E2918" />
+                    <rect x="4" y="8" width="12" height="8" fill="#C28C54" />
+                    <rect x="16" y="8" width="4" height="8" fill="#9A6838" />
+                    <rect x="9" y="8" width="2" height="3" fill="#F2DEC4" opacity="0.85" />
+                  </svg>
+                </div>
+                <div className="mt-4 flex items-baseline justify-between gap-3 px-0.5">
+                  <h2 className="text-lg font-medium tracking-[-0.02em] text-[#F2F2F0]">
+                    Cat Drop Box
+                  </h2>
+                  <span className="font-mono-clean text-[11px] text-[#8C8C88] group-hover:text-[#F2F2F0]">
+                    Bottom edge ↓
+                  </span>
+                </div>
+                <p className="mt-1 px-0.5 text-xs text-[#787872]">
+                  Lift the pixel cat and tuck it into the bottom-right cardboard box.
+                </p>
+              </button>
+            </div>
           </div>
         )}
       </div>
