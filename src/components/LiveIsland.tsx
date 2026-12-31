@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { extractYoutubeId, type PlaylistTrack } from '../data/islandPlaylist'
 import {
   LEAGUE_TABS,
   useIslandData,
@@ -7,10 +8,11 @@ import {
   type LeagueCode,
   type SoccerMatch,
 } from '../hooks/useIslandData'
+import { usePortfolio } from '../hooks/usePortfolio'
+import { useSyncedLyrics } from '../hooks/useSyncedLyrics'
+import { useYoutubePlayer } from '../hooks/useYoutubePlayer'
 
-// Official Spotify & Y Combinator brand paths (inlined to keep entry bundle lean on mobile)
-const SPOTIFY_PATH =
-  'M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z'
+// Official Y Combinator brand path (inlined to keep entry bundle lean on mobile)
 const YC_PATH =
   'M0 24V0h24v24H0zM6.951 5.896l4.112 7.708v5.064h1.583v-4.972l4.148-7.799h-1.749l-2.457 4.875c-.372.745-.688 1.434-.688 1.434s-.297-.708-.651-1.434L8.831 5.896h-1.88z'
 
@@ -29,18 +31,26 @@ const IDLE_COLLAPSE_MS = 4500
 
 type IslandView = 'dot' | 'pill' | 'expanded'
 
-function formatMs(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000))
+function formatSec(sec: number): string {
+  const total = Math.max(0, Math.floor(sec))
   const m = Math.floor(total / 60)
   const s = total % 60
   return `${m}:${String(s).padStart(2, '0')}`
 }
 
-function SpotifyLogo({ className = 'h-4 w-4' }: { className?: string }) {
+function MusicBars({ active, className = 'h-3.5 w-3.5' }: { active: boolean; className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={`${className} shrink-0 fill-current`} aria-hidden="true">
-      <path d={SPOTIFY_PATH} />
-    </svg>
+    <span className={`inline-flex shrink-0 items-end justify-center gap-[2px] ${className}`} aria-hidden="true">
+      <span
+        className={`w-[2px] rounded-full bg-current ${active ? 'h-[75%] motion-safe:animate-pulse' : 'h-[45%]'}`}
+      />
+      <span
+        className={`w-[2px] rounded-full bg-current ${active ? 'h-full' : 'h-[75%]'}`}
+      />
+      <span
+        className={`w-[2px] rounded-full bg-current ${active ? 'h-[55%] motion-safe:animate-pulse' : 'h-[40%]'}`}
+      />
+    </span>
   )
 }
 
@@ -117,7 +127,7 @@ function useViewportWidth(): number {
 
 const MODE_TABS: Array<{ id: IslandMode; label: string }> = [
   { id: 'scores', label: 'Scores' },
-  { id: 'music', label: 'Spotify' },
+  { id: 'music', label: 'Music' },
   { id: 'news', label: 'News' },
 ]
 
@@ -129,19 +139,150 @@ export function LiveIsland() {
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null)
   const [newsIdx, setNewsIdx] = useState(0)
   const [bodyHeight, setBodyHeight] = useState(0)
+  const [query, setQuery] = useState('')
+  const [suggestions, setSuggestions] = useState<string[]>([])
+  const [showSuggestions, setShowSuggestions] = useState(false)
+  const [activeSugIdx, setActiveSugIdx] = useState(-1)
+  const [searchResults, setSearchResults] = useState<PlaylistTrack[]>([])
+  const [searching, setSearching] = useState(false)
+  const [searchError, setSearchError] = useState<string | null>(null)
 
   const rootRef = useRef<HTMLDivElement | null>(null)
   const bodyRef = useRef<HTMLDivElement | null>(null)
+  const searchAbortRef = useRef<AbortController | null>(null)
+  const suggestAbortRef = useRef<AbortController | null>(null)
   const vw = useViewportWidth()
 
-  const { matches, loadingScores, news, loadingNews, spotify } = useIslandData(mode, league)
+  const { config } = usePortfolio()
+  const { matches, loadingScores, news, loadingNews } = useIslandData(mode, league)
+  const yt = useYoutubePlayer(config.islandPlaylist)
+  const isDesktop = vw >= 640
+  const lyricsEnabled = isDesktop && mode === 'music' && yt.isPlaying && !yt.isLive && yt.duration > 0
+  const lyrics = useSyncedLyrics(
+    yt.track.id,
+    yt.track.title,
+    yt.track.artist,
+    yt.currentTime,
+    yt.duration,
+    lyricsEnabled,
+  )
+  const showLyricPill =
+    isDesktop && mode === 'music' && yt.isPlaying && !yt.isLive && Boolean(lyrics.activeLine)
+
+  const runMusicSearch = useCallback(async (raw: string) => {
+    const trimmed = raw.trim()
+    searchAbortRef.current?.abort()
+    suggestAbortRef.current?.abort()
+    setShowSuggestions(false)
+    setActiveSugIdx(-1)
+    if (trimmed.length < 2) {
+      setSearchResults([])
+      setSearching(false)
+      setSearchError(null)
+      return
+    }
+    const ctrl = new AbortController()
+    searchAbortRef.current = ctrl
+    setSearching(true)
+    setSearchError(null)
+
+    try {
+      const directId = extractYoutubeId(trimmed)
+      if (directId) {
+        const res = await fetch(
+          `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${directId}&format=json`,
+          { signal: ctrl.signal },
+        )
+        if (ctrl.signal.aborted) return
+        if (!res.ok) {
+          setSearchResults([])
+          setSearchError('Video not found')
+        } else {
+          const data = (await res.json()) as { title?: string; author_name?: string }
+          setSearchResults([
+            {
+              id: directId,
+              title: data.title ?? 'YouTube track',
+              artist: data.author_name ?? 'YouTube',
+              coverUrl: `https://i.ytimg.com/vi/${directId}/hqdefault.jpg`,
+              url: `https://www.youtube.com/watch?v=${directId}`,
+            },
+          ])
+        }
+        return
+      }
+
+      const res = await fetch(
+        `/api/island?type=yt-search&q=${encodeURIComponent(trimmed)}`,
+        { signal: ctrl.signal },
+      )
+      if (ctrl.signal.aborted) return
+      if (!res.ok) {
+        setSearchResults([])
+        setSearchError('Search unavailable')
+        return
+      }
+      const data = (await res.json()) as { results?: PlaylistTrack[] }
+      const list = data.results ?? []
+      setSearchResults(list)
+      if (list.length === 0) setSearchError('No results')
+    } catch (err) {
+      if ((err as { name?: string })?.name === 'AbortError') return
+      setSearchResults([])
+      setSearchError('Search failed')
+    } finally {
+      if (!ctrl.signal.aborted) setSearching(false)
+    }
+  }, [])
+
+  // Snappy YouTube autocomplete while typing (skips direct URLs)
+  useEffect(() => {
+    if (mode !== 'music' || !showSuggestions) return
+    const trimmed = query.trim()
+    if (trimmed.length < 2 || extractYoutubeId(trimmed)) return
+
+    const ctrl = new AbortController()
+    suggestAbortRef.current?.abort()
+    suggestAbortRef.current = ctrl
+
+    const id = window.setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/island?type=yt-suggest&q=${encodeURIComponent(trimmed)}`,
+          { signal: ctrl.signal },
+        )
+        if (!res.ok || ctrl.signal.aborted) return
+        const data = (await res.json()) as { suggestions?: string[] }
+        if (ctrl.signal.aborted) return
+        setSuggestions(data.suggestions ?? [])
+        setActiveSugIdx(-1)
+      } catch {
+        // Ignore aborted or transient suggest errors
+      }
+    }, 180)
+
+    return () => {
+      window.clearTimeout(id)
+      ctrl.abort()
+    }
+  }, [mode, query, showSuggestions])
+
+  useEffect(
+    () => () => {
+      searchAbortRef.current?.abort()
+      suggestAbortRef.current?.abort()
+    },
+    [],
+  )
 
   const activeMatch = matches.find((m) => m.id === selectedMatchId) ?? matches[0] ?? null
   const activeNews = news[newsIdx % Math.max(1, news.length)] ?? null
   const isDot = view === 'dot'
   const expanded = view === 'expanded'
 
-  const pillW = Math.min(284, Math.max(216, vw - 116))
+  const pillW = showLyricPill
+    ? Math.min(440, Math.max(300, vw - 220))
+    : Math.min(284, Math.max(216, vw - 116))
   const expandedW = Math.min(392, vw - 24)
   const targetW = isDot ? NOTCH_W : expanded ? expandedW : pillW
   const targetH = isDot ? NOTCH_H : expanded ? PILL_H + bodyHeight : PILL_H
@@ -149,12 +290,12 @@ export function LiveIsland() {
     expanded && vw / 2 + expandedW / 2 > vw - (vw < 640 ? 56 : 114)
   const targetY = isDot ? 0 : overlapsCorner ? (vw < 640 ? 56 : 12) : 12
 
-  // Auto-collapse pill -> idle dot after 4.5s when untouched
+  // Auto-collapse pill -> idle dot after 4.5s when untouched (keep visible while music is playing)
   useEffect(() => {
-    if (view !== 'pill' || hovered) return
+    if (view !== 'pill' || hovered || yt.isPlaying) return
     const id = window.setTimeout(() => setView('dot'), IDLE_COLLAPSE_MS)
     return () => window.clearTimeout(id)
-  }, [view, hovered, mode, selectedMatchId])
+  }, [view, hovered, mode, selectedMatchId, yt.isPlaying])
 
   useLayoutEffect(() => {
     const el = bodyRef.current
@@ -167,7 +308,23 @@ export function LiveIsland() {
     const ro = new ResizeObserver(measure)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [mode, league, matches.length, news.length, loadingNews, spotify.track?.title, activeMatch?.id])
+  }, [
+    mode,
+    league,
+    matches.length,
+    news.length,
+    loadingNews,
+    yt.track.id,
+    yt.error,
+    yt.playlist.length,
+    query,
+    suggestions.length,
+    showSuggestions,
+    searchResults.length,
+    searching,
+    searchError,
+    activeMatch?.id,
+  ])
 
   useEffect(() => {
     if (mode !== 'news' || expanded || news.length < 2) return
@@ -183,7 +340,13 @@ export function LiveIsland() {
       }
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setView('pill')
+      if (e.key !== 'Escape') return
+      const activeEl = document.activeElement
+      if (activeEl instanceof HTMLInputElement && rootRef.current?.contains(activeEl)) {
+        activeEl.blur()
+        return
+      }
+      setView('pill')
     }
     window.addEventListener('pointerdown', onDown)
     window.addEventListener('keydown', onKey)
@@ -194,12 +357,18 @@ export function LiveIsland() {
   }, [expanded])
 
   const progressPct =
-    spotify.track && spotify.track.durationMs > 0
-      ? Math.min(100, (spotify.track.progressMs / spotify.track.durationMs) * 100)
-      : 0
+    !yt.isLive && yt.duration > 0 ? Math.min(100, (yt.currentTime / yt.duration) * 100) : 0
 
   return (
-    <div
+    <>
+      {/* Hidden 1x1 YouTube IFrame audio engine (persists across tabs & notch collapse) */}
+      <div
+        ref={yt.mountRef}
+        aria-hidden="true"
+        className="pointer-events-none fixed -bottom-10 -left-10 h-px w-px overflow-hidden opacity-0"
+      />
+
+      <div
       ref={rootRef}
       onPointerEnter={(e) => {
         if (e.pointerType !== 'mouse') return
@@ -332,32 +501,53 @@ export function LiveIsland() {
                   transition={{ duration: 0.16, ease: IOS_EASE }}
                   className="flex min-w-0 items-center gap-2.5"
                 >
-                  {spotify.track?.coverUrl ? (
-                    <img
-                      src={spotify.track.coverUrl}
-                      alt={spotify.track.title}
-                      className="h-6 w-6 shrink-0 rounded-[6px] object-cover"
-                    />
+                  <img
+                    src={yt.track.coverUrl}
+                    alt={yt.track.title}
+                    className="h-6 w-6 shrink-0 rounded-[6px] object-cover"
+                  />
+                  {showLyricPill && lyrics.activeLine ? (
+                    <div className="min-w-0 flex-1 overflow-hidden">
+                      <AnimatePresence mode="wait" initial={false}>
+                        <motion.p
+                          key={`lyr-${yt.track.id}-${lyrics.activeLineIdx}`}
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -6 }}
+                          transition={{ duration: 0.18, ease: IOS_EASE }}
+                          className="truncate text-[12.5px] font-medium leading-tight"
+                        >
+                          {lyrics.activeLine.words.map((w, wi) => {
+                            const lit = wi <= lyrics.activeWordIdx
+                            return (
+                              <span
+                                key={`${wi}-${w.text}`}
+                                className={`transition-colors duration-150 ${
+                                  lit ? 'text-[#F2F2F0]' : 'text-[#6A6A64]'
+                                }`}
+                              >
+                                {w.text}
+                                {wi < lyrics.activeLine!.words.length - 1 ? ' ' : ''}
+                              </span>
+                            )
+                          })}
+                        </motion.p>
+                      </AnimatePresence>
+                    </div>
                   ) : (
-                    <span className="text-[#1DB954]">
-                      <SpotifyLogo className="h-5 w-5" />
-                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[12.5px] font-medium leading-tight text-[#F2F2F0]">
+                        {yt.track.title}
+                      </p>
+                      <p className="font-mono-clean truncate text-[10px] leading-tight text-[#8C8C88]">
+                        {yt.isBuffering ? 'Loading...' : yt.track.artist}
+                      </p>
+                    </div>
                   )}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[12.5px] font-medium leading-tight text-[#F2F2F0]">
-                      {spotify.track ? spotify.track.title : 'Spotify'}
-                    </p>
-                    <p className="font-mono-clean truncate text-[10px] leading-tight text-[#8C8C88]">
-                      {spotify.track
-                        ? spotify.track.artist
-                        : spotify.isPlaying
-                          ? 'Playing'
-                          : 'Offline'}
-                    </p>
-                  </div>
-                  {spotify.isPlaying && (
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#1DB954]" />
-                  )}
+                  <MusicBars
+                    active={yt.isPlaying}
+                    className={`h-3 w-3 ${yt.isPlaying ? 'text-[#1DB954]' : 'text-[#5A5A56]'}`}
+                  />
                 </motion.div>
               )}
 
@@ -443,8 +633,9 @@ export function LiveIsland() {
                   )}
                   <span className="relative z-10 flex items-center gap-1.5">
                     {tab.id === 'music' && (
-                      <SpotifyLogo
-                        className={`h-3.5 w-3.5 ${active ? 'text-[#1DB954]' : ''}`}
+                      <MusicBars
+                        active={yt.isPlaying}
+                        className={`h-3 w-3 ${active || yt.isPlaying ? 'text-[#1DB954]' : ''}`}
                       />
                     )}
                     {tab.id === 'news' && (
@@ -559,7 +750,7 @@ export function LiveIsland() {
               </motion.div>
             )}
 
-            {/* SPOTIFY */}
+            {/* MUSIC (YouTube-powered Spotify-style player) */}
             {mode === 'music' && (
               <motion.div
                 key="body-music"
@@ -567,80 +758,359 @@ export function LiveIsland() {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.14 }}
+                className="space-y-2.5"
               >
-                {spotify.track ? (
-                  <div className="space-y-3 rounded-[12px] bg-white/[0.03] p-3">
-                    <div className="flex items-center gap-3">
-                      {spotify.track.coverUrl ? (
-                        <img
-                          src={spotify.track.coverUrl}
-                          alt={spotify.track.title}
-                          className="h-12 w-12 shrink-0 rounded-[8px] object-cover"
-                        />
-                      ) : (
-                        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[8px] bg-white/[0.06] text-[#1DB954]">
-                          <SpotifyLogo className="h-6 w-6" />
-                        </span>
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[13.5px] font-medium text-[#F2F2F0]">
-                          {spotify.track.title}
-                        </p>
-                        <p className="truncate text-[12px] text-[#8C8C88]">
-                          {spotify.track.artist}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2.5">
-                      <span className="font-mono-clean text-[10.5px] tabular-nums text-[#8C8C88]">
-                        {formatMs(spotify.track.progressMs)}
-                      </span>
-                      <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/[0.1]">
-                        <div
-                          className="h-full rounded-full bg-[#1DB954] transition-[width] duration-700 ease-out"
-                          style={{ width: `${progressPct.toFixed(1)}%` }}
-                        />
-                      </div>
-                      <span className="font-mono-clean text-[10.5px] tabular-nums text-[#8C8C88]">
-                        {formatMs(spotify.track.durationMs)}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between text-[11.5px]">
-                      <span className="truncate text-[#8C8C88]">{spotify.track.album}</span>
-                      <a
-                        href={spotify.track.songUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex shrink-0 items-center gap-1.5 font-medium text-[#F2F2F0] hover:underline"
+                {/* Search bar */}
+                <div className="space-y-1.5">
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      const picked =
+                        showSuggestions && activeSugIdx >= 0 ? suggestions[activeSugIdx] : query
+                      if (picked !== query) setQuery(picked)
+                      void runMusicSearch(picked)
+                    }}
+                    className="relative flex items-center"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[#787872]"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <circle cx="7" cy="7" r="4.5" />
+                      <path d="M10.5 10.5L13.5 13.5" />
+                    </svg>
+                    <input
+                      type="search"
+                      value={query}
+                      autoComplete="off"
+                      onFocus={() => {
+                        if (query.trim().length >= 2 && searchResults.length === 0) {
+                          setShowSuggestions(true)
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (!showSuggestions || suggestions.length === 0) return
+                        if (e.key === 'ArrowDown') {
+                          e.preventDefault()
+                          setActiveSugIdx((i) => (i + 1) % suggestions.length)
+                        } else if (e.key === 'ArrowUp') {
+                          e.preventDefault()
+                          setActiveSugIdx((i) => (i <= 0 ? suggestions.length - 1 : i - 1))
+                        } else if (e.key === 'Escape') {
+                          setShowSuggestions(false)
+                          setActiveSugIdx(-1)
+                        }
+                      }}
+                      onChange={(e) => {
+                        const val = e.target.value
+                        setQuery(val)
+                        setActiveSugIdx(-1)
+                        if (val.trim().length < 2) {
+                          searchAbortRef.current?.abort()
+                          suggestAbortRef.current?.abort()
+                          setSuggestions([])
+                          setShowSuggestions(false)
+                          setSearchResults([])
+                          setSearching(false)
+                          setSearchError(null)
+                        } else if (extractYoutubeId(val)) {
+                          setSuggestions([])
+                          setShowSuggestions(false)
+                        } else {
+                          setSearchResults([])
+                          setSearchError(null)
+                          setShowSuggestions(true)
+                        }
+                      }}
+                      placeholder="Search song"
+                      aria-label="Search music"
+                      className="h-8 w-full rounded-[10px] bg-white/[0.05] pr-8 pl-8 text-[12px] text-[#F2F2F0] placeholder-[#6E6E68] transition-colors focus:bg-white/[0.08] focus:ring-1 focus:ring-white/15 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+                    />
+                    {searching ? (
+                      <span
+                        className="absolute right-2.5 h-3 w-3 animate-spin rounded-full border-[1.5px] border-white/20 border-t-[#1DB954]"
+                        aria-hidden="true"
+                      />
+                    ) : query ? (
+                      <button
+                        type="button"
+                        aria-label="Clear search"
+                        onClick={() => {
+                          searchAbortRef.current?.abort()
+                          suggestAbortRef.current?.abort()
+                          setQuery('')
+                          setSuggestions([])
+                          setShowSuggestions(false)
+                          setActiveSugIdx(-1)
+                          setSearchResults([])
+                          setSearching(false)
+                          setSearchError(null)
+                        }}
+                        className="absolute right-1.5 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-[#8C8C88] transition-colors hover:bg-white/10 hover:text-[#F2F2F0]"
                       >
-                        <SpotifyLogo className="h-3.5 w-3.5 text-[#1DB954]" />
-                        <span>Open ↗</span>
-                      </a>
+                        <svg
+                          viewBox="0 0 16 16"
+                          className="h-3 w-3"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
+                        </svg>
+                      </button>
+                    ) : null}
+                  </form>
+
+                  {/* Live autocomplete suggestions */}
+                  {showSuggestions && suggestions.length > 0 && (
+                    <div
+                      role="listbox"
+                      aria-label="Search suggestions"
+                      className="overflow-hidden rounded-[10px] bg-white/[0.04] ring-1 ring-white/[0.06]"
+                    >
+                      {suggestions.map((sug, i) => {
+                        const active = i === activeSugIdx
+                        return (
+                          <button
+                            key={sug}
+                            type="button"
+                            role="option"
+                            aria-selected={active}
+                            onMouseEnter={() => setActiveSugIdx(i)}
+                            onClick={() => {
+                              setQuery(sug)
+                              void runMusicSearch(sug)
+                            }}
+                            className={`flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left text-[12px] transition-colors ${
+                              active
+                                ? 'bg-white/[0.1] text-[#F2F2F0]'
+                                : 'text-[#C8C8C2] hover:bg-white/[0.07] hover:text-[#F2F2F0]'
+                            }`}
+                          >
+                            <svg
+                              viewBox="0 0 16 16"
+                              className="h-3 w-3 shrink-0 text-[#6E6E68]"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.5"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <circle cx="7" cy="7" r="4" />
+                              <path d="M10.2 10.2L13 13" />
+                            </svg>
+                            <span className="min-w-0 flex-1 truncate">{sug}</span>
+                            <svg
+                              viewBox="0 0 16 16"
+                              className="h-3 w-3 shrink-0 text-[#5A5A56]"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.5"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="M11.5 11.5L5 5M5 5h4.5M5 5v4.5" />
+                            </svg>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Now playing card */}
+                <div className="space-y-3 rounded-[12px] bg-white/[0.03] p-3">
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={yt.track.coverUrl}
+                      alt={yt.track.title}
+                      className="h-12 w-12 shrink-0 rounded-[8px] object-cover"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13.5px] font-medium text-[#F2F2F0]">
+                        {yt.track.title}
+                      </p>
+                      <p className="truncate text-[12px] text-[#8C8C88]">{yt.track.artist}</p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={yt.prev}
+                        aria-label="Previous track"
+                        className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[#A8A8A4] transition-colors hover:bg-white/[0.08] hover:text-[#F2F2F0]"
+                      >
+                        <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 fill-current" aria-hidden="true">
+                          <path d="M3 3h1.8v10H3V3zm2.6 5L13 3v10L5.6 8z" />
+                        </svg>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={yt.togglePlay}
+                        aria-label={yt.isPlaying ? 'Pause' : 'Play'}
+                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#1DB954] text-[#070707] transition-transform hover:scale-105 active:scale-95"
+                      >
+                        {yt.isBuffering ? (
+                          <span className="h-3.5 w-3.5 rounded-full border-2 border-[#070707]/30 border-t-[#070707] animate-spin" />
+                        ) : yt.isPlaying ? (
+                          <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 fill-current" aria-hidden="true">
+                            <path d="M4 3h3v10H4V3zm5 0h3v10H9V3z" />
+                          </svg>
+                        ) : (
+                          <svg viewBox="0 0 16 16" className="ml-0.5 h-3.5 w-3.5 fill-current" aria-hidden="true">
+                            <path d="M4 2.8v10.4L13 8 4 2.8z" />
+                          </svg>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={yt.next}
+                        aria-label="Next track"
+                        className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[#A8A8A4] transition-colors hover:bg-white/[0.08] hover:text-[#F2F2F0]"
+                      >
+                        <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 fill-current" aria-hidden="true">
+                          <path d="M11.2 3H13v10h-1.8V3zM3 3l7.4 5L3 13V3z" />
+                        </svg>
+                      </button>
                     </div>
                   </div>
-                ) : (
-                  <div className="flex items-center justify-between gap-3 rounded-[12px] bg-white/[0.03] px-3.5 py-3">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="text-[#1DB954]">
-                        <SpotifyLogo className="h-6 w-6" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-[13px] font-medium text-[#F2F2F0]">Not playing</p>
-                        <p className="truncate text-[11.5px] text-[#8C8C88]">
-                          Spotify status idle
-                        </p>
-                      </div>
+
+                  {/* Seekable progress bar (or error/live bar) */}
+                  {yt.error ? (
+                    <div className="flex items-center justify-between text-[10.5px]">
+                      <span className="font-mono-clean text-[#F87171]">{yt.error}</span>
+                      <a
+                        href={yt.track.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-mono-clean text-[#D6D6D2] hover:text-[#F2F2F0] hover:underline"
+                      >
+                        YouTube ↗
+                      </a>
                     </div>
-                    <a
-                      href="https://open.spotify.com"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="font-mono-clean shrink-0 rounded-full bg-white/[0.08] px-3 py-1.5 text-[11px] text-[#F2F2F0] transition-colors hover:bg-white/[0.14]"
-                    >
-                      Open ↗
-                    </a>
+                  ) : !yt.isLive && yt.duration > 0 ? (
+                    <div className="flex items-center gap-2.5">
+                      <span className="font-mono-clean text-[10.5px] tabular-nums text-[#8C8C88]">
+                        {formatSec(yt.currentTime)}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Seek track"
+                        onClick={(e) => {
+                          const r = e.currentTarget.getBoundingClientRect()
+                          const frac = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width))
+                          yt.seek(frac * yt.duration)
+                        }}
+                        className="flex h-4 flex-1 cursor-pointer items-center"
+                      >
+                        <span className="h-1 w-full overflow-hidden rounded-full bg-white/[0.12]">
+                          <span
+                            className="block h-full rounded-full bg-[#1DB954] transition-[width] duration-300 ease-out"
+                            style={{ width: `${progressPct.toFixed(1)}%` }}
+                          />
+                        </span>
+                      </button>
+                      <span className="font-mono-clean text-[10.5px] tabular-nums text-[#8C8C88]">
+                        {formatSec(yt.duration)}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between text-[10.5px]">
+                      <span className="font-mono-clean text-[#8C8C88]">
+                        {yt.isLive ? 'YouTube · Live stream' : 'Tap play to stream'}
+                      </span>
+                      <a
+                        href={yt.track.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-mono-clean text-[#D6D6D2] hover:text-[#F2F2F0] hover:underline"
+                      >
+                        YouTube ↗
+                      </a>
+                    </div>
+                  )}
+                </div>
+
+                {/* Search results OR compact queue strip */}
+                {query.trim().length >= 2 && (searching || searchResults.length > 0 || searchError) ? (
+                  <div className="max-h-[188px] divide-y divide-white/[0.06] overflow-y-auto rounded-[12px] bg-white/[0.03] [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.14)_transparent]">
+                    {searching && searchResults.length === 0 ? (
+                      <p className="px-3 py-2.5 text-[11.5px] text-[#8C8C88]">Searching...</p>
+                    ) : searchError && searchResults.length === 0 ? (
+                      <p className="px-3 py-2.5 text-[11.5px] text-[#8C8C88]">{searchError}</p>
+                    ) : (
+                      searchResults.map((item) => {
+                        const active = item.id === yt.track.id
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => yt.playTrack(item)}
+                            className={`flex w-full cursor-pointer items-center gap-2.5 px-2.5 py-2 text-left transition-colors ${
+                              active ? 'bg-white/[0.1]' : 'hover:bg-white/[0.06]'
+                            }`}
+                          >
+                            <img
+                              src={item.coverUrl}
+                              alt={item.title}
+                              loading="lazy"
+                              className="h-8 w-8 shrink-0 rounded-[5px] object-cover"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p
+                                className={`truncate text-[12px] font-medium ${
+                                  active ? 'text-[#1DB954]' : 'text-[#F2F2F0]'
+                                }`}
+                              >
+                                {item.title}
+                              </p>
+                              <p className="truncate text-[10.5px] text-[#787872]">{item.artist}</p>
+                            </div>
+                            {item.duration && (
+                              <span className="font-mono-clean shrink-0 text-[10px] tabular-nums text-[#787872]">
+                                {item.duration}
+                              </span>
+                            )}
+                          </button>
+                        )
+                      })
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    {yt.playlist.map((item, i) => {
+                      const active = i === yt.trackIdx
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => yt.selectTrack(i)}
+                          className={`flex shrink-0 cursor-pointer items-center gap-2 rounded-[9px] px-2 py-1.5 text-left transition-colors ${
+                            active
+                              ? 'bg-white/[0.12] text-[#F2F2F0]'
+                              : 'bg-white/[0.03] text-[#8C8C88] hover:bg-white/[0.07] hover:text-[#D6D6D2]'
+                          }`}
+                        >
+                          <img
+                            src={item.coverUrl}
+                            alt={item.title}
+                            className="h-5 w-5 shrink-0 rounded-[4px] object-cover"
+                          />
+                          <span className="max-w-[92px] truncate text-[11px] font-medium">
+                            {item.title}
+                          </span>
+                        </button>
+                      )
+                    })}
                   </div>
                 )}
               </motion.div>
@@ -687,5 +1157,6 @@ export function LiveIsland() {
         </motion.div>
       </motion.div>
     </div>
+    </>
   )
 }

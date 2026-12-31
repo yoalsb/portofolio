@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { usePortfolio } from '../hooks/usePortfolio'
 import { AppearanceTab } from './admin/AppearanceTab'
 import { IdentityTab } from './admin/IdentityTab'
+import { PlaylistTab } from './admin/PlaylistTab'
 import { RagTab } from './admin/RagTab'
 import { StackLogTab } from './admin/StackLogTab'
 import { WorkTab } from './admin/WorkTab'
@@ -277,6 +278,7 @@ export function AdminDashboard({ onExit }: AdminDashboardProps) {
           {tab === 'work' && <WorkTab />}
           {tab === 'stack' && <StackLogTab />}
           {tab === 'rag' && <RagTab />}
+          {tab === 'playlist' && <PlaylistTab onFlash={flashBanner} />}
           {tab === 'appearance' && (
             <AppearanceTab
               savingDisk={savingDisk}

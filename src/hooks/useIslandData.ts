@@ -59,20 +59,6 @@ export interface NewsItem {
   host: string
 }
 
-export interface SpotifyState {
-  connected: boolean
-  isPlaying: boolean
-  track: {
-    title: string
-    artist: string
-    album: string
-    coverUrl: string
-    songUrl: string
-    progressMs: number
-    durationMs: number
-  } | null
-}
-
 interface EspnCompetitor {
   homeAway?: string
   score?: string
@@ -188,11 +174,6 @@ const isVisible = () => typeof document === 'undefined' || document.visibilitySt
 export function useIslandData(mode: IslandMode, league: LeagueCode) {
   const [scoreCache, setScoreCache] = useState<Partial<Record<LeagueCode, SoccerMatch[]>>>({})
   const [news, setNews] = useState<NewsItem[] | null>(null)
-  const [spotify, setSpotify] = useState<SpotifyState>({
-    connected: false,
-    isPlaying: false,
-    track: null,
-  })
   const newsLoadedRef = useRef(false)
 
   const matches = scoreCache[league] ?? []
@@ -264,16 +245,6 @@ export function useIslandData(mode: IslandMode, league: LeagueCode) {
     }
   }, [])
 
-  const loadSpotify = useCallback(async (): Promise<SpotifyState | null> => {
-    try {
-      const res = await fetch('/api/island?type=spotify')
-      if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) return null
-      return (await res.json()) as SpotifyState
-    } catch {
-      return null
-    }
-  }, [])
-
   // Fetch active soccer league lazily (only when Scores mode is active + tab visible)
   useEffect(() => {
     if (mode !== 'scores') return
@@ -315,23 +286,5 @@ export function useIslandData(mode: IslandMode, league: LeagueCode) {
     }
   }, [mode, loadNews])
 
-  // Fetch Spotify lazily only when Music tab is active
-  useEffect(() => {
-    if (mode !== 'music') return
-    let active = true
-    const run = async () => {
-      const next = await loadSpotify()
-      if (active && next) setSpotify(next)
-    }
-    void run()
-    const id = window.setInterval(() => {
-      if (isVisible()) void run()
-    }, 25000)
-    return () => {
-      active = false
-      window.clearInterval(id)
-    }
-  }, [mode, loadSpotify])
-
-  return { matches, loadingScores, news: news ?? [], loadingNews: mode === 'news' && news === null, spotify }
+  return { matches, loadingScores, news: news ?? [], loadingNews: mode === 'news' && news === null }
 }

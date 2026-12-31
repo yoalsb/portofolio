@@ -1,13 +1,14 @@
 import type { RagRoute } from '../../context/portfolioStore'
 import type { WorkItem } from '../../data/portfolio'
 
-export type AdminTab = 'identity' | 'work' | 'stack' | 'rag' | 'appearance'
+export type AdminTab = 'identity' | 'work' | 'stack' | 'rag' | 'playlist' | 'appearance'
 
 export const ADMIN_TABS: Array<{ id: AdminTab; label: string }> = [
   { id: 'identity', label: 'Identity' },
   { id: 'work', label: 'Work' },
   { id: 'stack', label: 'Stack & Log' },
   { id: 'rag', label: 'Lighthouse RAG' },
+  { id: 'playlist', label: 'Playlist' },
   { id: 'appearance', label: 'Appearance & Sync' },
 ]
 

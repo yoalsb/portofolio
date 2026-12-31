@@ -1,4 +1,5 @@
 import { createContext } from 'react'
+import { ISLAND_PLAYLIST, type PlaylistTrack } from '../data/islandPlaylist'
 import { CAPABILITIES, OWNER, RECENT_LOG, WORKS, type WorkItem } from '../data/portfolio'
 
 export interface OwnerConfig {
@@ -93,6 +94,7 @@ export interface PortfolioConfig {
   recentLog: TimelineEntry[]
   rag: RagSettings
   appearance: AppearanceSettings
+  islandPlaylist: PlaylistTrack[]
 }
 
 /**
@@ -219,6 +221,7 @@ export const DEFAULT_CONFIG: PortfolioConfig = {
       contact: 'Contact',
     },
   },
+  islandPlaylist: ISLAND_PLAYLIST,
 }
 
 const DEFAULT_SECRETS: LocalAdminSecrets = {
@@ -319,6 +322,14 @@ export function mergeConfig(incoming: Partial<PortfolioConfig> | null | undefine
             : incoming.appearance.tileLabels.ask,
       },
     },
+    islandPlaylist:
+      Array.isArray(incoming.islandPlaylist) &&
+      incoming.islandPlaylist.length > 0 &&
+      incoming.islandPlaylist.every(
+        (t) => t && typeof t.id === 'string' && t.id.trim() && typeof t.title === 'string',
+      )
+        ? incoming.islandPlaylist
+        : DEFAULT_CONFIG.islandPlaylist,
   }
 }
 

@@ -142,11 +142,133 @@ async function handleSpotify(env: Env) {
   return json({ connected: true, isPlaying: false, track: null }, 200, 30)
 }
 
+interface YtSearchResult {
+  id: string
+  title: string
+  artist: string
+  duration: string
+  coverUrl: string
+  url: string
+}
+
+interface YtRun {
+  text?: string
+}
+
+interface YtVideoRenderer {
+  videoId?: string
+  title?: { runs?: YtRun[] }
+  ownerText?: { runs?: YtRun[] }
+  lengthText?: { simpleText?: string }
+  thumbnail?: { thumbnails?: Array<{ url?: string }> }
+}
+
+interface YtSearchResponse {
+  contents?: {
+    twoColumnSearchResultsRenderer?: {
+      primaryContents?: {
+        sectionListRenderer?: {
+          contents?: Array<{
+            itemSectionRenderer?: {
+              contents?: Array<{ videoRenderer?: YtVideoRenderer }>
+            }
+          }>
+        }
+      }
+    }
+  }
+}
+
+async function handleYtSearch(url: URL) {
+  const q = (url.searchParams.get('q') || '').trim().slice(0, 80)
+  if (q.length < 2) {
+    return json({ results: [] }, 200, 60)
+  }
+
+  const res = await fetch('https://www.youtube.com/youtubei/v1/search?prettyPrint=false', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'Accept-Language': 'en-US,en;q=0.9',
+    },
+    body: JSON.stringify({
+      context: {
+        client: {
+          clientName: 'WEB',
+          clientVersion: '2.20250101.00.00',
+          hl: 'en',
+          gl: 'ID',
+        },
+      },
+      query: q,
+      params: 'EgIQAQ==',
+    }),
+  })
+
+  if (!res.ok) {
+    return json({ results: [] }, 502, 10)
+  }
+
+  const data = (await res.json()) as YtSearchResponse
+  const sections =
+    data.contents?.twoColumnSearchResultsRenderer?.primaryContents?.sectionListRenderer?.contents ??
+    []
+
+  const results: YtSearchResult[] = []
+  const seen = new Set<string>()
+  for (const sec of sections) {
+    const items = sec.itemSectionRenderer?.contents ?? []
+    for (const item of items) {
+      const v = item.videoRenderer
+      if (!v?.videoId || seen.has(v.videoId)) continue
+      seen.add(v.videoId)
+      const title = (v.title?.runs ?? []).map((r) => r.text ?? '').join('').trim()
+      if (!title) continue
+      const artist = (v.ownerText?.runs ?? []).map((r) => r.text ?? '').join('').trim() || 'YouTube'
+      results.push({
+        id: v.videoId,
+        title,
+        artist,
+        duration: v.lengthText?.simpleText ?? '',
+        coverUrl: `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`,
+        url: `https://www.youtube.com/watch?v=${v.videoId}`,
+      })
+      if (results.length >= 6) break
+    }
+    if (results.length >= 6) break
+  }
+
+  return json({ results }, 200, 600)
+}
+
+async function handleYtSuggest(url: URL) {
+  const q = (url.searchParams.get('q') || '').trim().slice(0, 80)
+  if (q.length < 2) {
+    return json({ suggestions: [] }, 200, 60)
+  }
+  const suggestUrl = `https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&hl=en&gl=ID&q=${encodeURIComponent(q)}`
+  const res = await fetch(suggestUrl, {
+    headers: { Accept: 'application/json' },
+  })
+  if (!res.ok) {
+    return json({ suggestions: [] }, 502, 10)
+  }
+  const data = (await res.json()) as [string, string[]]
+  const raw = Array.isArray(data?.[1]) ? data[1] : []
+  const suggestions = raw
+    .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+    .slice(0, 5)
+  return json({ suggestions }, 200, 300)
+}
+
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const url = new URL(request.url)
   const type = url.searchParams.get('type') || 'scores'
   try {
     if (type === 'spotify') return await handleSpotify(env)
+    if (type === 'yt-suggest') return await handleYtSuggest(url)
+    if (type === 'yt-search') return await handleYtSearch(url)
     return await handleScores(url)
   } catch {
     return json({ error: 'Upstream unavailable' }, 502, 10)
