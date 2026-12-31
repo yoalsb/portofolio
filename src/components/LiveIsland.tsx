@@ -38,17 +38,53 @@ function formatSec(sec: number): string {
   return `${m}:${String(s).padStart(2, '0')}`
 }
 
+function getVisibleLyricChunk(
+  words: Array<{ text: string }>,
+  activeWordIdx: number,
+  maxChars: number,
+): { chunkIdx: number; slice: Array<{ text: string; origIdx: number }> } {
+  const fullLen = words.reduce((acc, w) => acc + w.text.length + 1, 0)
+  if (fullLen <= maxChars || words.length <= 3) {
+    return { chunkIdx: 0, slice: words.map((w, i) => ({ text: w.text, origIdx: i })) }
+  }
+  const chunks: Array<Array<{ text: string; origIdx: number }>> = []
+  let current: Array<{ text: string; origIdx: number }> = []
+  let len = 0
+  for (let i = 0; i < words.length; i++) {
+    const wLen = words[i].text.length + (current.length > 0 ? 1 : 0)
+    if (current.length > 0 && len + wLen > maxChars) {
+      chunks.push(current)
+      current = []
+      len = 0
+    }
+    current.push({ text: words[i].text, origIdx: i })
+    len += words[i].text.length + (current.length > 1 ? 1 : 0)
+  }
+  if (current.length > 0) chunks.push(current)
+  const chunkIdx = Math.max(
+    0,
+    chunks.findIndex((c) => c.some((w) => w.origIdx === activeWordIdx)),
+  )
+  return { chunkIdx, slice: chunks[chunkIdx] }
+}
+
 function MusicBars({ active, className = 'h-3.5 w-3.5' }: { active: boolean; className?: string }) {
   return (
-    <span className={`inline-flex shrink-0 items-end justify-center gap-[2px] ${className}`} aria-hidden="true">
+    <span
+      className={`inline-flex shrink-0 items-center justify-center gap-[2px] ${className}`}
+      aria-hidden="true"
+    >
       <span
-        className={`w-[2px] rounded-full bg-current ${active ? 'h-[75%] motion-safe:animate-pulse' : 'h-[45%]'}`}
+        className={`synth-bar h-full w-[2px] rounded-full bg-current ${active ? 'synth-bar-active-1' : 'scale-y-[0.38]'}`}
       />
       <span
-        className={`w-[2px] rounded-full bg-current ${active ? 'h-full' : 'h-[75%]'}`}
+        className={`synth-bar h-full w-[2px] rounded-full bg-current ${active ? 'synth-bar-active-2' : 'scale-y-[0.72]'}`}
       />
       <span
-        className={`w-[2px] rounded-full bg-current ${active ? 'h-[55%] motion-safe:animate-pulse' : 'h-[40%]'}`}
+        className={`synth-bar h-full w-[2px] rounded-full bg-current ${active ? 'synth-bar-active-3' : 'scale-y-[0.52]'}`}
+      />
+      <span
+        className={`synth-bar h-full w-[2px] rounded-full bg-current ${active ? 'synth-bar-active-4' : 'scale-y-[0.34]'}`}
       />
     </span>
   )
@@ -156,8 +192,8 @@ export function LiveIsland() {
   const { config } = usePortfolio()
   const { matches, loadingScores, news, loadingNews } = useIslandData(mode, league)
   const yt = useYoutubePlayer(config.islandPlaylist)
-  const isDesktop = vw >= 640
-  const lyricsEnabled = isDesktop && mode === 'music' && yt.isPlaying && !yt.isLive && yt.duration > 0
+  const isNarrow = vw < 640
+  const lyricsEnabled = mode === 'music' && yt.isPlaying && !yt.isLive && yt.duration > 0
   const lyrics = useSyncedLyrics(
     yt.track.id,
     yt.track.title,
@@ -166,8 +202,7 @@ export function LiveIsland() {
     yt.duration,
     lyricsEnabled,
   )
-  const showLyricPill =
-    isDesktop && mode === 'music' && yt.isPlaying && !yt.isLive && Boolean(lyrics.activeLine)
+  const showLyricPill = mode === 'music' && yt.isPlaying && !yt.isLive && Boolean(lyrics.activeLine)
 
   const runMusicSearch = useCallback(async (raw: string) => {
     const trimmed = raw.trim()
@@ -280,9 +315,10 @@ export function LiveIsland() {
   const isDot = view === 'dot'
   const expanded = view === 'expanded'
 
-  const pillW = showLyricPill
-    ? Math.min(440, Math.max(300, vw - 220))
-    : Math.min(284, Math.max(216, vw - 116))
+  const pillW =
+    showLyricPill && !isNarrow
+      ? Math.min(440, Math.max(300, vw - 220))
+      : Math.min(showLyricPill ? 316 : 284, Math.max(216, vw - 116))
   const expandedW = Math.min(392, vw - 24)
   const targetW = isDot ? NOTCH_W : expanded ? expandedW : pillW
   const targetH = isDot ? NOTCH_H : expanded ? PILL_H + bodyHeight : PILL_H
@@ -507,33 +543,50 @@ export function LiveIsland() {
                     className="h-6 w-6 shrink-0 rounded-[6px] object-cover"
                   />
                   {showLyricPill && lyrics.activeLine ? (
-                    <div className="min-w-0 flex-1 overflow-hidden">
-                      <AnimatePresence mode="wait" initial={false}>
-                        <motion.p
-                          key={`lyr-${yt.track.id}-${lyrics.activeLineIdx}`}
-                          initial={{ opacity: 0, y: 6 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -6 }}
-                          transition={{ duration: 0.18, ease: IOS_EASE }}
-                          className="truncate text-[12.5px] font-medium leading-tight"
-                        >
-                          {lyrics.activeLine.words.map((w, wi) => {
-                            const lit = wi <= lyrics.activeWordIdx
-                            return (
-                              <span
-                                key={`${wi}-${w.text}`}
-                                className={`transition-colors duration-150 ${
-                                  lit ? 'text-[#F2F2F0]' : 'text-[#6A6A64]'
-                                }`}
-                              >
-                                {w.text}
-                                {wi < lyrics.activeLine!.words.length - 1 ? ' ' : ''}
-                              </span>
-                            )
-                          })}
-                        </motion.p>
-                      </AnimatePresence>
-                    </div>
+                    (() => {
+                      const visible = isNarrow
+                        ? getVisibleLyricChunk(
+                            lyrics.activeLine.words,
+                            Math.max(0, lyrics.activeWordIdx),
+                            expanded ? 34 : 22,
+                          )
+                        : {
+                            chunkIdx: 0,
+                            slice: lyrics.activeLine.words.map((w, i) => ({
+                              text: w.text,
+                              origIdx: i,
+                            })),
+                          }
+                      return (
+                        <div className="min-w-0 flex-1 overflow-hidden">
+                          <AnimatePresence mode="wait" initial={false}>
+                            <motion.p
+                              key={`lyr-${yt.track.id}-${lyrics.activeLineIdx}-${visible.chunkIdx}`}
+                              initial={{ opacity: 0, y: 6 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              exit={{ opacity: 0, y: -6 }}
+                              transition={{ duration: 0.16, ease: IOS_EASE }}
+                              className="truncate text-[11.5px] font-medium leading-tight sm:text-[12.5px]"
+                            >
+                              {visible.slice.map((w, wi) => {
+                                const lit = w.origIdx <= lyrics.activeWordIdx
+                                return (
+                                  <span
+                                    key={`${w.origIdx}-${w.text}`}
+                                    className={`transition-colors duration-150 ${
+                                      lit ? 'text-[#F2F2F0]' : 'text-[#6A6A64]'
+                                    }`}
+                                  >
+                                    {w.text}
+                                    {wi < visible.slice.length - 1 ? ' ' : ''}
+                                  </span>
+                                )
+                              })}
+                            </motion.p>
+                          </AnimatePresence>
+                        </div>
+                      )
+                    })()
                   ) : (
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[12.5px] font-medium leading-tight text-[#F2F2F0]">
@@ -546,7 +599,7 @@ export function LiveIsland() {
                   )}
                   <MusicBars
                     active={yt.isPlaying}
-                    className={`h-3 w-3 ${yt.isPlaying ? 'text-[#1DB954]' : 'text-[#5A5A56]'}`}
+                    className={`h-3.5 w-3.5 ${yt.isPlaying ? 'text-[#1DB954]' : 'text-[#5A5A56]'}`}
                   />
                 </motion.div>
               )}
@@ -635,7 +688,7 @@ export function LiveIsland() {
                     {tab.id === 'music' && (
                       <MusicBars
                         active={yt.isPlaying}
-                        className={`h-3 w-3 ${active || yt.isPlaying ? 'text-[#1DB954]' : ''}`}
+                        className={`h-3 w-3.5 ${active || yt.isPlaying ? 'text-[#1DB954]' : ''}`}
                       />
                     )}
                     {tab.id === 'news' && (

@@ -81,3 +81,52 @@
     outline-offset: 4px;
   }
 }
+
+/* Dynamic Island synth waveform (GPU transform-only, zero JS overhead) */
+@keyframes synth-bar-a {
+  0%, 100% { transform: scaleY(0.28); }
+  25% { transform: scaleY(0.95); }
+  50% { transform: scaleY(0.45); }
+  75% { transform: scaleY(0.8); }
+}
+
+@keyframes synth-bar-b {
+  0%, 100% { transform: scaleY(0.65); }
+  20% { transform: scaleY(0.25); }
+  55% { transform: scaleY(1); }
+  80% { transform: scaleY(0.4); }
+}
+
+@keyframes synth-bar-c {
+  0%, 100% { transform: scaleY(0.4); }
+  30% { transform: scaleY(0.9); }
+  60% { transform: scaleY(0.3); }
+  85% { transform: scaleY(0.72); }
+}
+
+@keyframes synth-bar-d {
+  0%, 100% { transform: scaleY(0.75); }
+  35% { transform: scaleY(0.3); }
+  65% { transform: scaleY(0.88); }
+  90% { transform: scaleY(0.38); }
+}
+
+.synth-bar {
+  transform-origin: center;
+  will-change: transform;
+  transition: transform 200ms ease-out;
+}
+
+.synth-bar-active-1 { animation: synth-bar-a 0.92s ease-in-out infinite; }
+.synth-bar-active-2 { animation: synth-bar-b 0.78s ease-in-out infinite -0.21s; }
+.synth-bar-active-3 { animation: synth-bar-c 0.86s ease-in-out infinite -0.44s; }
+.synth-bar-active-4 { animation: synth-bar-d 0.72s ease-in-out infinite -0.13s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .synth-bar-active-1,
+  .synth-bar-active-2,
+  .synth-bar-active-3,
+  .synth-bar-active-4 {
+    animation: none;
+  }
+}
