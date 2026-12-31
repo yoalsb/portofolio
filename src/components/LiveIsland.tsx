@@ -145,6 +145,9 @@ export function LiveIsland() {
   const expandedW = Math.min(392, vw - 24)
   const targetW = isDot ? NOTCH_W : expanded ? expandedW : pillW
   const targetH = isDot ? NOTCH_H : expanded ? PILL_H + bodyHeight : PILL_H
+  const overlapsCorner =
+    expanded && vw / 2 + expandedW / 2 > vw - (vw < 640 ? 56 : 114)
+  const targetY = isDot ? 0 : overlapsCorner ? (vw < 640 ? 56 : 12) : 12
 
   // Auto-collapse pill -> idle dot after 4.5s when untouched
   useEffect(() => {
@@ -215,7 +218,7 @@ export function LiveIsland() {
         animate={{
           width: targetW,
           height: targetH,
-          y: isDot ? 0 : 12,
+          y: targetY,
           borderTopLeftRadius: isDot ? 0 : 24,
           borderTopRightRadius: isDot ? 0 : 24,
           borderBottomLeftRadius: isDot ? 13 : 24,
