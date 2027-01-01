@@ -262,7 +262,11 @@ export function mergeConfig(incoming: Partial<PortfolioConfig> | null | undefine
       ) &&
       incoming.works.some((w) => w.slug === 'sic6-innovatrix') &&
       incoming.works.some((w) => w.slug === 'pixpet')
-        ? incoming.works
+        ? incoming.works.map((w) =>
+            w.slug === 'ppta-ipb-skills' && !w.liveUrl
+              ? { ...w, liveUrl: 'https://yoalsb.github.io/ppta-ipb-skills/' }
+              : w,
+          )
         : DEFAULT_CONFIG.works,
     capabilities: Array.isArray(incoming.capabilities)
       ? incoming.capabilities

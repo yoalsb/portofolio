@@ -223,9 +223,11 @@ export function LiveIsland() {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const bodyRef = useRef<HTMLDivElement | null>(null)
   const matchStripRef = useRef<HTMLDivElement | null>(null)
+  const textMeasureRef = useRef<HTMLSpanElement | null>(null)
   const searchAbortRef = useRef<AbortController | null>(null)
   const suggestAbortRef = useRef<AbortController | null>(null)
   const [stripEdge, setStripEdge] = useState({ left: false, right: false })
+  const [measuredTextW, setMeasuredTextW] = useState(0)
   const vw = useViewportWidth()
 
   const syncStripEdge = useCallback(() => {
@@ -368,12 +370,54 @@ export function LiveIsland() {
     ? pillEvents[pillEventIdx % pillEvents.length]
     : null
 
-  const pillW =
-    showLyricPill && !isNarrow
-      ? Math.min(440, Math.max(300, vw - 220))
-      : Math.min(showLyricPill ? 316 : 284, Math.max(216, vw - 116))
+  const maxDesktopPillW = Math.max(300, Math.min(720, vw - 240))
+  const measureText = showLyricPill && lyrics.activeLine
+    ? lyrics.activeLine.text
+    : mode === 'news' && activeNews
+      ? activeNews.title
+      : ''
+
+  // Measure exact rendered pixel width in the active webfont (zero guessing, zero clipping)
+  useLayoutEffect(() => {
+    const el = textMeasureRef.current
+    if (!el || !measureText) return
+    const next = Math.ceil(el.getBoundingClientRect().width)
+    setMeasuredTextW((prev) => (prev === next ? prev : next))
+  }, [measureText, vw])
+
+  // Horizontal chrome inside pill: left padding (14) + cover/logo (24) + gap (10) + gap (10) + synth (14) + gap (10) + chevron (28) + right padding (10) = ~120px
+  const LYRIC_CHROME_W = 128
+  const NEWS_CHROME_W = 98
+
+  const pillW = (() => {
+    if (showLyricPill) {
+      if (isNarrow) return Math.min(316, Math.max(216, vw - 116))
+      const needed = measuredTextW + LYRIC_CHROME_W
+      return Math.min(maxDesktopPillW, Math.max(256, needed))
+    }
+    if (mode === 'news' && !isNarrow && measureText) {
+      const needed = measuredTextW + NEWS_CHROME_W
+      return Math.min(Math.min(540, maxDesktopPillW), Math.max(284, needed))
+    }
+    return Math.min(284, Math.max(216, vw - 116))
+  })()
   const expandedW = Math.min(392, vw - 24)
   const targetW = isDot ? NOTCH_W : expanded ? expandedW : pillW
+  const availableTextW = (expanded ? expandedW : pillW) - LYRIC_CHROME_W
+  // Only split into chunks when real measured pixel width actually overflows available space
+  const needsChunking =
+    showLyricPill &&
+    Boolean(lyrics.activeLine) &&
+    (isNarrow || measuredTextW > availableTextW)
+  const avgCharW =
+    measureText.length > 0 && measuredTextW > 0
+      ? Math.max(5.5, measuredTextW / measureText.length)
+      : isNarrow
+        ? 6.2
+        : 6.8
+  const lyricMaxChars = needsChunking
+    ? Math.max(16, Math.floor((availableTextW * 0.94) / avgCharW))
+    : 9999
   const targetH = isDot
     ? NOTCH_H
     : expanded
@@ -468,6 +512,15 @@ export function LiveIsland() {
 
   return (
     <>
+      {/* Hidden exact-font width measurer for pill auto-sizing */}
+      <span
+        ref={textMeasureRef}
+        aria-hidden="true"
+        className="pointer-events-none invisible fixed -top-[9999px] left-0 whitespace-nowrap text-[11.5px] font-medium sm:text-[12.5px]"
+      >
+        {measureText}
+      </span>
+
       {/* Hidden 1x1 YouTube IFrame audio engine (persists across tabs & notch collapse) */}
       <div
         ref={yt.mountRef}
@@ -625,19 +678,11 @@ export function LiveIsland() {
                   />
                   {showLyricPill && lyrics.activeLine ? (
                     (() => {
-                      const visible = isNarrow
-                        ? getVisibleLyricChunk(
-                            lyrics.activeLine.words,
-                            Math.max(0, lyrics.activeWordIdx),
-                            expanded ? 34 : 22,
-                          )
-                        : {
-                            chunkIdx: 0,
-                            slice: lyrics.activeLine.words.map((w, i) => ({
-                              text: w.text,
-                              origIdx: i,
-                            })),
-                          }
+                      const visible = getVisibleLyricChunk(
+                        lyrics.activeLine.words,
+                        Math.max(0, lyrics.activeWordIdx),
+                        lyricMaxChars,
+                      )
                       return (
                         <div className="min-w-0 flex-1 overflow-hidden">
                           <AnimatePresence mode="wait" initial={false}>
@@ -647,7 +692,7 @@ export function LiveIsland() {
                               animate={{ opacity: 1, y: 0 }}
                               exit={{ opacity: 0, y: -6 }}
                               transition={{ duration: 0.16, ease: IOS_EASE }}
-                              className="truncate text-[11.5px] font-medium leading-tight sm:text-[12.5px]"
+                              className="truncate text-center text-[11.5px] font-medium leading-tight sm:text-[12.5px]"
                             >
                               {visible.slice.map((w, wi) => {
                                 const lit = w.origIdx <= lyrics.activeWordIdx

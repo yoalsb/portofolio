@@ -129,6 +129,7 @@ export const WORKS: WorkItem[] = [
     ],
     previewKind: 'ppta',
     repoUrl: 'https://github.com/yoalsb/ppta-ipb-skills',
+    liveUrl: 'https://yoalsb.github.io/ppta-ipb-skills/',
   },
   {
     slug: 'sheepstock',
